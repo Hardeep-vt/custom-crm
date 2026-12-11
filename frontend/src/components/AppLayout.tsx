@@ -7,10 +7,13 @@ import {
   ContactRound,
   LayoutDashboard,
   ListChecks,
+  LogOut,
   PanelsTopLeft,
   Search,
 } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router";
+
+import { useAuth } from "../auth/AuthProvider";
 
 const navigation = [
   { to: "/dashboard", label: "Dashboard", Icon: LayoutDashboard },
@@ -24,6 +27,7 @@ const navigation = [
 export function AppLayout() {
   const location = useLocation();
   const currentPage = navigation.find((item) => location.pathname.startsWith(item.to))?.label ?? "Dashboard";
+  const { user, logout } = useAuth();
 
   return (
     <div className="min-h-screen bg-[#f5f7f6] text-slate-900 lg:flex">
@@ -115,7 +119,25 @@ export function AppLayout() {
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               Sales workspace
             </div>
-            <CircleHelp className="text-slate-400" size={18} strokeWidth={1.8} aria-label="Help" />
+            <CircleHelp className="hidden text-slate-400 sm:block" size={18} strokeWidth={1.8} aria-label="Help" />
+            <div className="flex items-center gap-2.5 border-l border-slate-200 pl-3 sm:pl-4">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#e6f4d9] text-xs font-bold uppercase text-[#24533a]">
+                {user?.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join("")}
+              </span>
+              <div className="hidden min-w-0 sm:block">
+                <p className="max-w-36 truncate text-xs font-semibold text-slate-700">{user?.name}</p>
+                <p className="mt-0.5 text-[10px] capitalize text-slate-400">{user?.role === "lead" ? "Team lead" : "Sales rep"}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={logout}
+              className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+              aria-label="Log out"
+            >
+              <LogOut size={14} />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
           </div>
         </header>
 
