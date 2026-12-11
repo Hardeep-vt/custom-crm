@@ -1,7 +1,15 @@
-﻿from fastapi import FastAPI
+from botocore.exceptions import BotoCoreError
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.config import get_settings
+from app.db import get_db
+from app.routers.auth import router as auth_router
+from app.routers.users import router as users_router
+from app.storage import check_storage_connection
 
 settings = get_settings()
 
@@ -13,16 +21,45 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(auth_router)
+app.include_router(users_router)
+
 
 @app.get("/")
-def home():
+def home() -> dict[str, str]:
     return {
         "status": "success",
-        "message": "API is working"
+        "message": "API is working",
     }
+
 
 @app.get("/api/health")
 def health_check() -> dict[str, str]:
     """Report that the API process is responding."""
     return {"status": "ok"}
 
+
+@app.get("/api/health/database")
+def database_health(db: Session = Depends(get_db)) -> dict[str, str]:
+    """Verify that the API can execute a query against PostgreSQL."""
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection is unavailable",
+        ) from exc
+    return {"status": "ok"}
+
+
+@app.get("/api/health/storage")
+def storage_health() -> dict[str, str]:
+    """Verify that the API can access the configured object storage bucket."""
+    try:
+        check_storage_connection()
+    except (BotoCoreError, RuntimeError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Object Storage connection is unavailable",
+        ) from exc
+    return {"status": "ok"}

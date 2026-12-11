@@ -41,6 +41,35 @@ uv run ruff check .
 
 Each test that requests the `db_session` fixture receives a fresh in-memory SQLite database, so tests do not require a running Postgres service and cannot share database state.
 
+## Development seed accounts (local only)
+
+After starting local Postgres, run these commands from backend/. They explicitly select the Compose database so a Neon URL in .env.local is not used:
+
+    $env:DATABASE_URL = "postgresql+psycopg://crm:%40crm123@localhost:5433/custom_crm"
+    $env:DATABASE_URL_UNPOOLED = ""
+    uv run alembic upgrade head
+    uv run python -m app.seed
+    Remove-Item Env:DATABASE_URL
+    Remove-Item Env:DATABASE_URL_UNPOOLED
+
+The seed command refuses remote database hosts by default, hashes passwords with Argon2, and skips any seed email already present. For an isolated Neon demo branch only, you can explicitly run `uv run python -m app.seed --allow-remote`. Never use this flag with production. These credentials are for development only.
+
+| Role / team | Email | Development password |
+|---|---|---|
+| Sales lead | lead@crm.local | LeadDev2026! |
+| Sales rep | rep1@crm.local | RepOneDev2026! |
+| Sales rep | rep2@crm.local | RepTwoDev2026! |
+| Sales rep | rep3@crm.local | RepThreeDev2026! |
+| Presentation team rep | presentation@crm.local | PresentationDev2026! |
+
+
+## Authentication API
+
+- `POST /api/auth/login` accepts JSON `{ "email": "...", "password": "..." }` and returns a 30-minute JWT access token.
+- Send it in `Authorization: Bearer <token>` to call `GET /api/auth/me`.
+- `GET /api/users` lists active users for owner dropdowns.
+- `POST /api/users` creates a user and requires a lead token. There is no public sign-up route.
+- Passwords are stored as Argon2 hashes. Set `SECRET_KEY` to a private random value outside local development.
 ## Deploy to Render
 
 The repository includes render.yaml for a free Render web service rooted at backend/. Create the Blueprint from the repository. Enter the Neon connection string as DATABASE_URL and set CORS_ORIGINS to a JSON list containing the deployed Vercel origin, for example ["https://your-app.vercel.app"]. Render generates SECRET_KEY. The free service runs alembic upgrade head before starting Uvicorn.
@@ -48,6 +77,6 @@ The repository includes render.yaml for a free Render web service rooted at back
 
 Settings are read from environment variables, with a local `.env` file loaded when present:
 
-- `DATABASE_URL` — defaults to `postgresql+psycopg://crm:%40crm123@localhost:5432/custom_crm`.
+- `DATABASE_URL` — defaults to `postgresql+psycopg://crm:%40crm123@localhost:5433/custom_crm`.
 - `SECRET_KEY` — defaults to a development-only value; set a strong secret outside local development.
 - `CORS_ORIGINS` — JSON list of allowed browser origins; defaults to `["http://localhost:5173"]`.
