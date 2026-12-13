@@ -16,10 +16,10 @@ A web app where **sales reps** manage their companies, contacts, deals and tasks
 | Layer | Choice |
 |---|---|
 | Backend | Python 3.12, **FastAPI**, SQLAlchemy 2.0, Alembic (migrations), Pydantic, pytest, ruff |
-| Database | **PostgreSQL 16** (Docker locally, Neon in the cloud) |
+| Database | PostgreSQL on Neon for current local development; Docker Compose is available for local Postgres. |
 | Frontend | **React + Vite + TypeScript**, React Router, TanStack Query, Tailwind CSS |
 | Auth | Email and password, with JWT tokens. Accounts are created by the sales lead. |
-| Hosting | Render (API), Neon (DB), Vercel (web). Every merge to `main` auto-deploys. |
+| Hosting | FastAPI and Vite run locally; Neon hosts Postgres. Public Render/Vercel deployment is deferred. |
 | CI / jobs | GitHub Actions: tests on every PR, plus an hourly cron for reminders |
 
 ```
@@ -33,14 +33,15 @@ custom-crm/
 
 ## Environments
 
-Hosting accounts are planned under **Hardeep's account** (PLAN assumption A17). URLs are pending account setup and deployment. Store credentials only in provider dashboards; do not commit secrets.
+Current development runs on Arjun's computer; the web and API URLs below were verified on 2026-12-07. These local URLs are not public and the Vite port may change. Backend CORS allows the local Vite origins. Render and Vercel deployments are deferred. Neon remains the remote database. Store credentials only in ignored local env files or provider dashboards; never commit secrets.
 
-| Component | URL | Account owner |
+| Component | Current URL / target | Owner / status |
 |---|---|---|
-| Web (Vercel) | Pending deployment | Hardeep |
-| API (Render) | Pending deployment | Hardeep |
-| DB (Neon) | Pending deployment | Hardeep |
-
+| Web (local) | http://127.0.0.1:5172 | Arjun's local computer; local only |
+| API (local) | http://127.0.0.1:8000 | Arjun's local computer; local only |
+| DB (Neon) | Project `crm`, branch `production`; connection string in ignored `backend/.env.local` | Arjun Singh's Neon account |
+| Web (Vercel) | Not deployed | Deferred |
+| API (Render) | Not deployed | Deferred |
 ## How we work (5 people, one repo)
 
 1. **Pick a task.** Open the [project board](https://github.com/users/Hardeep-vt/projects/1) or the [issue list](https://github.com/Hardeep-vt/custom-crm/issues). Take the lowest-numbered issue in **To do** whose *Depends on* issues are all closed.
@@ -49,7 +50,7 @@ Hosting accounts are planned under **Hardeep's account** (PLAN assumption A17). 
 4. **Build it small.** Do only what the issue says. If you find more work, open a new issue rather than growing the PR.
 5. **Open a PR** with `Closes #N` in it, fill in the template, and add screenshots for UI changes.
 6. **Review.** Every PR needs **1 approval from a teammate** and **green CI**. Reviewers should respond within 24 hours.
-7. **Merge** with *Squash and merge*. That auto-closes the issue and auto-deploys. Then pull `main` before your next task.
+7. **Merge** with *Squash and merge*. That auto-closes the issue. Public deployment is deferred until the team chooses a hosting setup. Then pull `main` before your next task.
 8. **Using an LLM** is encouraged: give it this file, the issue, and `docs/meetings/`. But you must be able to **explain every line** in your PR (Hardeep, 25/10).
 
 **Migrations rule:** only one open PR at a time should add an Alembic migration, or rebase onto `main` before merging, to avoid two migration heads.
@@ -93,7 +94,7 @@ With 5 people, a good rhythm is: **1–2 people on Phase 0**, while the others f
 | **A14** | Scheduled jobs | Reminders run **hourly via a GitHub Actions cron** that calls the app, because free hosting sleeps and can't run a background scheduler reliably. Reminders may therefore arrive up to about an hour late. |
 | **A15** | Deadline reminder | A task reminder fires **24 hours before** the due time, plus one notice when it becomes overdue. |
 | **A16** | Reassigning | Reassigning a **company** can optionally move its **open deals, contacts and open tasks** to the new rep as well (a checkbox). Closed deals keep their original owner, for credit and stats. |
-| **A17** | Hosting accounts | Free tiers of **Render** (backend), **Neon** (Postgres) and **Vercel** (frontend), created under **Hardeep's** account. Free Render sleeps after 15 minutes idle, so the first load takes about 30 seconds. That's fine for a prototype. |
+| **A17** | Hosting accounts | Current development keeps the web app and API local and uses Neon Postgres under Arjun Singh's account. Public Render and Vercel deployment is deferred. |
 | **A18** | Database design | **One Postgres database** with sales tables for now. The master + per-department database design from 25/10 is deferred until Marketing, Finance or CS are added. The table names are chosen so that later split stays possible. |
 | **A19** | Products / SKUs | **Not in v1.** A deal has a single amount. Products, SKUs and line items come later. |
 | **A20** | Team | The 5 people are Hardeep, Siddhant, Arjun, Apurva and Om. **Apurva's and Om's GitHub handles are still needed** to invite them. |
@@ -130,7 +131,7 @@ Repo, app skeletons, database, CI, deployment, login. Mostly sequential: do thes
 | [#4](https://github.com/Hardeep-vt/custom-crm/issues/4) **T03** | Database setup: local Postgres, SQLAlchemy and Alembic migrations | backend, infra | [#3](https://github.com/Hardeep-vt/custom-crm/issues/3) |
 | [#5](https://github.com/Hardeep-vt/custom-crm/issues/5) **T04** | Frontend skeleton: React + Vite + TypeScript app shell | frontend | [#2](https://github.com/Hardeep-vt/custom-crm/issues/2) |
 | [#6](https://github.com/Hardeep-vt/custom-crm/issues/6) **T05** | CI: GitHub Actions for backend tests and frontend build on every PR | infra | [#3](https://github.com/Hardeep-vt/custom-crm/issues/3), [#5](https://github.com/Hardeep-vt/custom-crm/issues/5) |
-| [#7](https://github.com/Hardeep-vt/custom-crm/issues/7) **T06** | Deploy early: backend on Render, database on Neon, frontend on Vercel | infra | [#4](https://github.com/Hardeep-vt/custom-crm/issues/4), [#5](https://github.com/Hardeep-vt/custom-crm/issues/5), [#6](https://github.com/Hardeep-vt/custom-crm/issues/6) |
+| [#7](https://github.com/Hardeep-vt/custom-crm/issues/7) **T06** | Public deployment (deferred): backend on Render, database on Neon, frontend on Vercel | infra | [#4](https://github.com/Hardeep-vt/custom-crm/issues/4), [#5](https://github.com/Hardeep-vt/custom-crm/issues/5), [#6](https://github.com/Hardeep-vt/custom-crm/issues/6) |
 | [#8](https://github.com/Hardeep-vt/custom-crm/issues/8) **T07** | Users and roles: user table and seed script | backend | [#4](https://github.com/Hardeep-vt/custom-crm/issues/4) |
 | [#9](https://github.com/Hardeep-vt/custom-crm/issues/9) **T08** | Auth API: login, current user, role checks | backend | [#8](https://github.com/Hardeep-vt/custom-crm/issues/8) |
 | [#10](https://github.com/Hardeep-vt/custom-crm/issues/10) **T09** | Login UI: login page, protected routes, logout | frontend | [#5](https://github.com/Hardeep-vt/custom-crm/issues/5), [#9](https://github.com/Hardeep-vt/custom-crm/issues/9) |

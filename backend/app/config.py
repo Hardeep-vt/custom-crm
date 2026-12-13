@@ -5,20 +5,28 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Application settings loaded from environment variables or a local .env file."""
+    """Application settings loaded from environment variables or local env files."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        # Keep local secrets in .env and let Neon-provided values override them.
+        env_file=(".env", ".env.local"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
-    database_url: str = "postgresql+psycopg://crm:%40crm123@localhost:5432/custom_crm"
+    database_url: str = "postgresql+psycopg://crm:%40crm123@localhost:5433/custom_crm"
+    database_url_unpooled: str | None = None
     secret_key: str = "development-only-change-me"
     cors_origins: list[str] = ["http://localhost:5173"]
-    @field_validator("database_url", mode="before")
+    storage_bucket: str = "uploads"
+    aws_access_key_id: str | None = None
+    aws_secret_access_key: str | None = None
+    aws_endpoint_url_s3: str | None = None
+    aws_region: str | None = None
+
+    @field_validator("database_url", "database_url_unpooled", mode="before")
     @classmethod
-    def use_psycopg_driver(cls, value: str) -> str:
+    def use_psycopg_driver(cls, value: str | None) -> str | None:
         """Use psycopg 3 for provider PostgreSQL URLs without an explicit driver."""
         if isinstance(value, str) and value.startswith(("postgres://", "postgresql://")):
             return "postgresql+psycopg://" + value.split("://", maxsplit=1)[1]
