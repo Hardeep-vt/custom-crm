@@ -16,7 +16,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://crm:%40crm123@localhost:5433/custom_crm"
     database_url_unpooled: str | None = None
-    secret_key: str = "development-only-change-me"
+    secret_key: str = "development-only-change-me-please-rotate"
     cors_origins: list[str] = ["http://localhost:5173"]
     storage_bucket: str = "uploads"
     aws_access_key_id: str | None = None

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import User
 from app.schemas import UserCreate, UserRead
-from app.security import hash_password, require_lead
+from app.security import current_user, hash_password, require_lead
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 
@@ -44,7 +44,10 @@ def create_user(
 
 
 @router.get("", response_model=list[UserRead])
-def list_users(db: Session = Depends(get_db)) -> list[User]:
+def list_users(
+    db: Session = Depends(get_db),
+    _user: User = Depends(current_user),
+) -> list[User]:
     """List active users for assignment and owner dropdowns."""
     return list(
         db.scalars(
