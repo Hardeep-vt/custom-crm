@@ -7,7 +7,9 @@ export interface LoginResponse {
   token_type: "bearer";
 }
 
-const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+const configuredApiUrl = (import.meta.env.VITE_API_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+// Use Vite's same-origin proxy during local development to avoid browser CORS/network failures.
+const API_BASE_URL = import.meta.env.DEV ? "" : configuredApiUrl;
 const TOKEN_KEY = "custom-crm-access-token";
 export const UNAUTHORIZED_EVENT = "custom-crm:unauthorized";
 

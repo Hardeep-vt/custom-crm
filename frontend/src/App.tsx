@@ -4,6 +4,12 @@ import { AuthProvider } from "./auth/AuthProvider";
 import { RequireAuth } from "./components/RequireAuth";
 import { AppLayout } from "./components/AppLayout";
 import { DashboardPage } from "./pages/DashboardPage";
+import { CompaniesPage } from "./pages/CompaniesPage";
+import { CompanyDetailPage } from "./pages/CompanyDetailPage";
+import { CompanyFormPage } from "./pages/CompanyFormPage";
+import { ContactDetailPage } from "./pages/ContactDetailPage";
+import { ContactFormPage } from "./pages/ContactFormPage";
+import { ContactsPage } from "./pages/ContactsPage";
 import { LoginPage } from "./pages/LoginPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 
@@ -16,24 +22,16 @@ export default function App() {
           <Route path="/" element={<AppLayout />}>
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<DashboardPage />} />
-            <Route
-              path="companies"
-              element={
-                <PlaceholderPage
-                  title="Companies"
-                  description="Keep every organization, relationship, and opportunity in one clear place."
-                />
-              }
-            />
-            <Route
-              path="contacts"
-              element={
-                <PlaceholderPage
-                  title="Contacts"
-                  description="Know the people behind every account and keep conversations connected."
-                />
-              }
-            />
+            <Route path="companies">
+              <Route index element={<CompaniesPage />} />
+              <Route path="new" element={<CompanyFormPage />} />
+              <Route path=":companyId" element={<CompanyDetailPage />} />
+              <Route path=":companyId/edit" element={<CompanyFormPage />} />
+            </Route>
+            <Route path="contacts" element={<ContactsPage />} />
+            <Route path="contacts/new" element={<ContactFormPage />} />
+            <Route path="contacts/:contactId" element={<ContactDetailPage />} />
+            <Route path="contacts/:contactId/edit" element={<ContactFormPage />} />
             <Route
               path="deals"
               element={

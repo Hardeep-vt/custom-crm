@@ -81,7 +81,7 @@ With 5 people, a good rhythm is: **1–2 people on Phase 0**, while the others f
 | **A1** | Roles | v1 has only two roles: **Sales rep** and **Sales lead**. The lead is also the admin who creates user accounts. The "presentation team" is a team tag on a user, not a separate role. |
 | **A2** | Pipelines | v1 has **one pipeline (Sales)**. The database allows more pipelines later, but the UI doesn't offer creating them. |
 | **A3** | Email & calls | ✅ Confirmed: emails, calls and meetings are **logged by hand** in v1. Gmail/Outlook sync is Phase 9. |
-| **A4** | Visibility | Reps can **view** all companies, contacts and deals, but **edit only the ones they own**. The notes only said "can't edit". If reps should not even *see* other reps' accounts, T11/T15/T20 change. |
+| **A4** | Visibility | Reps can **view** all companies, contacts and deals, but **edit only the ones they own**. Any rep may add free-hand context notes to any company; only the note's author or a lead may edit/delete that note. Company ownership and company fields still follow owner-only editing. |
 | **A5** | 10-day follow-up rule | "Applies to both replied and non-replied threads" is read as: if the **latest logged email with a contact is more than 10 days old, whoever sent it**, remind the owner, unless the contact's deals are closed or the rep snoozed it. There are no email "threads" in v1 (manual logging), so the rule works **per contact**. |
 | **A6** | Deal stages | The 5 agreed stages, plus **Closed won** and **Closed lost**. Otherwise there is no way to end a deal that dies at stage 2. |
 | **A7** | Notification channel | Notifications are **in-app only** in v1 (a bell icon). No email, Slack or phone push. |
@@ -89,7 +89,7 @@ With 5 people, a good rhythm is: **1–2 people on Phase 0**, while the others f
 | **A9** | Industry field | A dropdown of common industries that **also accepts a custom value**. This fixes the HubSpot gap Siddhant found ("time machine" didn't fit). |
 | **A10** | Contact fields | **Position** = job title (e.g. "VP Sales"). **Role** = buying role (Decision maker, Influencer, User, Other), because only the decision maker moves into the deals pipeline (21/10). |
 | **A11** | Contact switches company | Past emails and calls **stay with the old company**, because that's where the conversation happened. New activity goes to the new company. The contact keeps an employment history. |
-| **A12** | Currency | Deal amounts are stored with a currency, **default INR**, and there is no currency conversion. |
+| **A12** | Currency | All monetary values throughout the CRM, including company annual revenue and deal amounts, are stored and displayed in **USD**. No currency conversion or per-record currency selection is offered in v1. |
 | **A13** | Customer data | "How long they've used the product" and "feedback" are **entered by hand** in v1 (no product or Customer Success system exists yet). **Marketing form interactions** for new customers are **deferred** to the Marketing phase, because there are no forms to pull from yet. |
 | **A14** | Scheduled jobs | Reminders run **hourly via a GitHub Actions cron** that calls the app, because free hosting sleeps and can't run a background scheduler reliably. Reminders may therefore arrive up to about an hour late. |
 | **A15** | Deadline reminder | A task reminder fires **24 hours before** the due time, plus one notice when it becomes overdue. |
@@ -100,11 +100,13 @@ With 5 people, a good rhythm is: **1–2 people on Phase 0**, while the others f
 | **A20** | Team | The 5 people are Hardeep, Siddhant, Arjun, Apurva and Om. **Apurva's and Om's GitHub handles are still needed** to invite them. |
 | **A21** | Who does Phase 0 | Phase 0 is mostly sequential. **One or two people** should own it, so the rest aren't blocked waiting. Suggested: whoever is most comfortable with setup work. |
 | **A22** | Meeting notes | The three meeting summaries are saved in `docs/meetings/`, so anyone can give them to an LLM as context (Hardeep's 25/10 workflow). They're in this private repo. |
+| **A23** | Company context | Company context is a dated, shared note stream. Any active rep can add a note to any active company; only its author or a lead can edit or delete it. |
 
 ## Data model (v1)
 
 ```
 User ─owns─▶ Company ◀──works at── Contact ──▶ ContactCompanyHistory
+                │ ├──▶ CompanyContextNote
                 │                     │  └──▶ ContactNote
                 ├──▶ Deal ──▶ PipelineStage (Pipeline)
                 │     ├──▶ DealStageHistory
@@ -146,7 +148,7 @@ Create, list, edit and view companies, with owner-only editing.
 | [#12](https://github.com/Hardeep-vt/custom-crm/issues/12) **T11** | Company API with ownership permissions | backend | [#11](https://github.com/Hardeep-vt/custom-crm/issues/11) |
 | [#13](https://github.com/Hardeep-vt/custom-crm/issues/13) **T12** | Company list page | frontend | [#10](https://github.com/Hardeep-vt/custom-crm/issues/10), [#12](https://github.com/Hardeep-vt/custom-crm/issues/12) |
 | [#14](https://github.com/Hardeep-vt/custom-crm/issues/14) **T13** | Company create and edit form | frontend | [#13](https://github.com/Hardeep-vt/custom-crm/issues/13) |
-| [#15](https://github.com/Hardeep-vt/custom-crm/issues/15) **T14** | Company detail page with tab layout | frontend | [#14](https://github.com/Hardeep-vt/custom-crm/issues/14) |
+| [#15](https://github.com/Hardeep-vt/custom-crm/issues/15) **T14** | Company detail page with tab layout and shared context notes | frontend | [#14](https://github.com/Hardeep-vt/custom-crm/issues/14) |
 
 ### Phase 2 - Contacts
 

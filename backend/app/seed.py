@@ -10,7 +10,7 @@ from app.models import User
 
 # These credentials are for local or isolated demo-branch development only.
 DEVELOPMENT_USERS = (
-    ("Development Sales Lead", "lead@crm.local", "arjunDev2026!", "lead", "sales"),
+    ("Development Sales Lead", "lead@crm.local", "LeadDev2026!", "lead", "sales"),
     ("Development Sales Rep 1", "rep1@crm.local", "RepOneDev2026!", "rep", "sales"),
     ("Development Sales Rep 2", "rep2@crm.local", "RepTwoDev2026!", "rep", "sales"),
     ("Development Sales Rep 3", "rep3@crm.local", "RepThreeDev2026!", "rep", "sales"),
