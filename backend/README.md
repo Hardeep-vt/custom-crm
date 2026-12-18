@@ -63,6 +63,17 @@ The seed command refuses remote database hosts by default, hashes passwords with
 | Presentation team rep | presentation@crm.local | PresentationDev2026! |
 
 
+## Fictional SaaS demo data
+
+After configuring an isolated development database, run migrations and seed the sample records:
+
+```powershell
+uv run alembic upgrade head
+uv run python -m app.seed_demo
+```
+
+The demo seed creates five development users (if missing), 20 companies, 40 contacts, 60 tasks, and related notes and history. Repeating the command skips records it already created. It refuses non-local database hosts unless `--allow-remote` is supplied; use that flag only for an isolated Neon demo branch, never production. Deals, pipelines, activities, and notifications are left for upcoming PRs; see `TEAM_NOTES.md` at the repo root for details.
+
 ## Authentication API
 
 - `POST /api/auth/login` accepts JSON `{ "email": "...", "password": "..." }` and returns a 30-minute JWT access token.

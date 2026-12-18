@@ -1,17 +1,18 @@
 import { Navigate, Route, Routes } from "react-router";
 
 import { AuthProvider } from "./auth/AuthProvider";
-import { RequireAuth } from "./components/RequireAuth";
 import { AppLayout } from "./components/AppLayout";
-import { DashboardPage } from "./pages/DashboardPage";
+import { RequireAuth } from "./components/RequireAuth";
 import { CompaniesPage } from "./pages/CompaniesPage";
 import { CompanyDetailPage } from "./pages/CompanyDetailPage";
 import { CompanyFormPage } from "./pages/CompanyFormPage";
 import { ContactDetailPage } from "./pages/ContactDetailPage";
 import { ContactFormPage } from "./pages/ContactFormPage";
 import { ContactsPage } from "./pages/ContactsPage";
+import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { TasksPage } from "./pages/TasksPage";
 
 export default function App() {
   return (
@@ -37,7 +38,7 @@ export default function App() {
               element={
                 <PlaceholderPage
                   title="Deals"
-                  description="Track each opportunity from first conversation through close."
+                  description="Deals are coming soon. Track each opportunity from first conversation through close."
                 />
               }
             />
@@ -46,19 +47,11 @@ export default function App() {
               element={
                 <PlaceholderPage
                   title="Pipeline"
-                  description="See where active opportunities are moving across your sales stages."
+                  description="Sales pipeline is coming soon. See where active opportunities are moving across stages."
                 />
               }
             />
-            <Route
-              path="tasks"
-              element={
-                <PlaceholderPage
-                  title="Tasks"
-                  description="Plan follow-ups and keep the next action visible for every deal."
-                />
-              }
-            />
+            <Route path="tasks" element={<TasksPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
