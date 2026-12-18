@@ -1,93 +1,58 @@
-# Backend
+﻿# Backend
 
-The API uses **Python 3.12**, [uv](https://docs.astral.sh/uv/), SQLAlchemy 2.0, Alembic, and PostgreSQL 16. Dependencies are declared in `pyproject.toml` and locked in `uv.lock`.
+The API uses Python 3.12, FastAPI, SQLAlchemy, Alembic, and PostgreSQL on Neon. The shared Neon `production` branch is the team's development database. Local PostgreSQL and automatic seed scripts are no longer used.
 
-Models use UUID primary keys. `UUIDTimestampMixin` provides `created_at` and `updated_at` timestamps normalized to UTC.
+## Connect to the shared database
 
-## Install and start PostgreSQL
-
-From the repository root:
-
-```powershell
-docker compose up -d db
-```
-
-Then from `backend/`:
-
-```powershell
-uv sync --dev
-Copy-Item .env.example .env
-uv run alembic upgrade head
-```
-
-Edit `.env` for local settings as needed. `DATABASE_URL` defaults to the Compose Postgres service credentials; the password special character is URL-encoded.
-
-## Run
+1. Ask the Neon project owner for access to project `crm`, branch `production`.
+2. In Neon, select that branch and click **Connect**. Copy the connection string into `backend/.env.local` as `DATABASE_URL`.
+3. If using a pooled URL for the app, copy the matching direct URL into `DATABASE_URL_UNPOOLED` for migrations. Both URLs must come from the same branch. A direct URL can be used for both values during local development.
+4. Keep `.env.local` private. It is ignored by Git. Do not put database URLs in frontend files.
 
 From `backend/`:
 
 ```powershell
+uv sync --dev
+uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 ```
 
-The health endpoint is available at `http://127.0.0.1:8000/api/health` and returns `{"status":"ok"}`.
+Open `http://127.0.0.1:8000/api/health/database` to check the database connection. Start the frontend separately from `frontend/` with `npm.cmd run dev`, then open `http://localhost:5173`.
 
-## Test and lint
+`DATABASE_URL` is required. There is no local database fallback. `DATABASE_URL_UNPOOLED` is optional, but recommended when the app uses a pooled Neon URL. SQLAlchemy automatically uses psycopg 3 for Neon-provided `postgresql://` URLs.
+
+## Users and records
+
+The database keeps records already entered by the team. The previous fictional demo records and seed scripts were removed. A sales lead can create users through `POST /api/users`; companies, contacts, notes, and tasks are managed through the CRM API and UI. There is no public sign-up route.
+
+The shared Neon development database also contains initial fictional CRM records. They were added once directly to Neon; there is no import or seed file in the repository. The locally running website sends requests to the local API, and that API writes to Neon through `DATABASE_URL`. A change made by one teammate is stored in the same database used by the others. Refresh an open page to see another teammate's changes; the Tasks page also refetches periodically.
+
+## Adding records from another tool or LLM
+
+Run the backend locally with the shared Neon URL. Authenticate with `POST /api/auth/login`, then send the returned bearer token to the normal API routes:
+
+| Record | Route |
+| --- | --- |
+| Companies | `POST /api/companies` |
+| Contacts | `POST /api/contacts` |
+| Company notes | `POST /api/companies/{company_id}/notes` |
+| Contact notes | `POST /api/contacts/{contact_id}/notes` |
+| Tasks and meeting reminders | `POST /api/tasks` |
+| Users (sales lead only) | `POST /api/users` |
+
+An LLM or API client running on a teammate's computer can call that computer's local API at `http://127.0.0.1:8000`; it follows the same validation and permissions as the website. The API is not publicly deployed yet, so a remote LLM service cannot reach a teammate's `localhost` directly. Give each teammate access to the same Neon project and branch, and keep connection strings and login tokens out of Git and prompts shared publicly.
+
+`POST /api/auth/login` accepts `{ "email": "...", "password": "..." }` and returns a JWT. Send the JWT in `Authorization: Bearer <token>` for authenticated routes. Set a private `SECRET_KEY` in the backend environment when deploying.
+
+## Tests
 
 ```powershell
 uv run pytest
 uv run ruff check .
 ```
 
-Each test that requests the `db_session` fixture receives a fresh in-memory SQLite database, so tests do not require a running Postgres service and cannot share database state.
+Tests use disposable in-memory SQLite sessions. Their configuration overrides the Neon URL so tests never write to the shared database.
 
-## Development seed accounts (local only)
-
-After starting local Postgres, run these commands from backend/. They explicitly select the Compose database so a Neon URL in .env.local is not used:
-
-    $env:DATABASE_URL = "postgresql+psycopg://crm:%40crm123@localhost:5433/custom_crm"
-    $env:DATABASE_URL_UNPOOLED = ""
-    uv run alembic upgrade head
-    uv run python -m app.seed
-    Remove-Item Env:DATABASE_URL
-    Remove-Item Env:DATABASE_URL_UNPOOLED
-
-The seed command refuses remote database hosts by default, hashes passwords with Argon2, and skips any seed email already present. For an isolated Neon demo branch only, you can explicitly run `uv run python -m app.seed --allow-remote`. Never use this flag with production. These credentials are for development only.
-
-| Role / team | Email | Development password |
-|---|---|---|
-| Sales lead | lead@crm.local | LeadDev2026! |
-| Sales rep | rep1@crm.local | RepOneDev2026! |
-| Sales rep | rep2@crm.local | RepTwoDev2026! |
-| Sales rep | rep3@crm.local | RepThreeDev2026! |
-| Presentation team rep | presentation@crm.local | PresentationDev2026! |
-
-
-## Fictional SaaS demo data
-
-After configuring an isolated development database, run migrations and seed the sample records:
-
-```powershell
-uv run alembic upgrade head
-uv run python -m app.seed_demo
-```
-
-The demo seed creates five development users (if missing), 20 companies, 40 contacts, 60 tasks, and related notes and history. Repeating the command skips records it already created. It refuses non-local database hosts unless `--allow-remote` is supplied; use that flag only for an isolated Neon demo branch, never production. Deals, pipelines, activities, and notifications are left for upcoming PRs; see `TEAM_NOTES.md` at the repo root for details.
-
-## Authentication API
-
-- `POST /api/auth/login` accepts JSON `{ "email": "...", "password": "..." }` and returns a 30-minute JWT access token.
-- Send it in `Authorization: Bearer <token>` to call `GET /api/auth/me`.
-- `GET /api/users` lists active users for owner dropdowns.
-- `POST /api/users` creates a user and requires a lead token. There is no public sign-up route.
-- Passwords are stored as Argon2 hashes. Set `SECRET_KEY` to a private random value outside local development.
 ## Deploy to Render
 
-The repository includes render.yaml for a free Render web service rooted at backend/. Create the Blueprint from the repository. Enter the Neon connection string as DATABASE_URL and set CORS_ORIGINS to a JSON list containing the deployed Vercel origin, for example ["https://your-app.vercel.app"]. Render generates SECRET_KEY. The free service runs alembic upgrade head before starting Uvicorn.
-## Settings
-
-Settings are read from environment variables, with a local `.env` file loaded when present:
-
-- `DATABASE_URL` — defaults to `postgresql+psycopg://crm:%40crm123@localhost:5433/custom_crm`.
-- `SECRET_KEY` — defaults to a development-only value; set a strong secret outside local development.
-- `CORS_ORIGINS` — JSON list of allowed browser origins; defaults to `["http://localhost:5173"]`.
+`render.yaml` defines a Render web service. Configure the Neon URL as `DATABASE_URL`, set `SECRET_KEY`, and set `CORS_ORIGINS` to the frontend origin. The service runs Alembic before Uvicorn. Use the direct Neon URL for migrations.

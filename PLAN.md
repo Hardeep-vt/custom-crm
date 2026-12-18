@@ -16,7 +16,7 @@ A web app where **sales reps** manage their companies, contacts, deals and tasks
 | Layer | Choice |
 |---|---|
 | Backend | Python 3.12, **FastAPI**, SQLAlchemy 2.0, Alembic (migrations), Pydantic, pytest, ruff |
-| Database | PostgreSQL on Neon for current local development; Docker Compose is available for local Postgres. |
+| Database | One shared PostgreSQL database on Neon; the `production` branch is used for team development. |
 | Frontend | **React + Vite + TypeScript**, React Router, TanStack Query, Tailwind CSS |
 | Auth | Email and password, with JWT tokens. Accounts are created by the sales lead. |
 | Hosting | FastAPI and Vite run locally; Neon hosts Postgres. Public Render/Vercel deployment is deferred. |
@@ -67,7 +67,7 @@ Phase 1  T10 → T11 → T12 → T13 → T14
 Phase 2+3        T11 → T15 ─┬→ T16 → T17, T18         (contacts lane)
                             └→ T19 → T20 → T21 → T22 → T23, T24   (deals lane)
 Phase 4–7  activity (T25–T29) │ tasks (T30–T31) │ notifications (T32–T36) │ lead view (T37–T39)
-Phase 8  T40 demo data → T41 HubSpot comparison
+Phase 8  T40 demo data (deferred; no seed source in the app) → T41 HubSpot comparison
 ```
 
 With 5 people, a good rhythm is: **1–2 people on Phase 0**, while the others finish the HubSpot role-play and review this plan. From Phase 2 on, up to **3–4 lanes** can be busy at once.
@@ -130,11 +130,11 @@ Repo, app skeletons, database, CI, deployment, login. Mostly sequential: do thes
 | [#1](https://github.com/Hardeep-vt/custom-crm/issues/1) **T00** | Team: review and confirm the assumptions in PLAN.md | docs | — |
 | [#2](https://github.com/Hardeep-vt/custom-crm/issues/2) **T01** | Repo conventions: folder layout, CONTRIBUTING, PR and issue templates | docs, infra | — |
 | [#3](https://github.com/Hardeep-vt/custom-crm/issues/3) **T02** | Backend skeleton: FastAPI app with health check and tests | backend | [#2](https://github.com/Hardeep-vt/custom-crm/issues/2) |
-| [#4](https://github.com/Hardeep-vt/custom-crm/issues/4) **T03** | Database setup: local Postgres, SQLAlchemy and Alembic migrations | backend, infra | [#3](https://github.com/Hardeep-vt/custom-crm/issues/3) |
+| [#4](https://github.com/Hardeep-vt/custom-crm/issues/4) **T03** | Database setup: Neon Postgres, SQLAlchemy and Alembic migrations | backend, infra | [#3](https://github.com/Hardeep-vt/custom-crm/issues/3) |
 | [#5](https://github.com/Hardeep-vt/custom-crm/issues/5) **T04** | Frontend skeleton: React + Vite + TypeScript app shell | frontend | [#2](https://github.com/Hardeep-vt/custom-crm/issues/2) |
 | [#6](https://github.com/Hardeep-vt/custom-crm/issues/6) **T05** | CI: GitHub Actions for backend tests and frontend build on every PR | infra | [#3](https://github.com/Hardeep-vt/custom-crm/issues/3), [#5](https://github.com/Hardeep-vt/custom-crm/issues/5) |
 | [#7](https://github.com/Hardeep-vt/custom-crm/issues/7) **T06** | Public deployment (deferred): backend on Render, database on Neon, frontend on Vercel | infra | [#4](https://github.com/Hardeep-vt/custom-crm/issues/4), [#5](https://github.com/Hardeep-vt/custom-crm/issues/5), [#6](https://github.com/Hardeep-vt/custom-crm/issues/6) |
-| [#8](https://github.com/Hardeep-vt/custom-crm/issues/8) **T07** | Users and roles: user table and seed script | backend | [#4](https://github.com/Hardeep-vt/custom-crm/issues/4) |
+| [#8](https://github.com/Hardeep-vt/custom-crm/issues/8) **T07** | Users and roles: user table and user management API | backend | [#4](https://github.com/Hardeep-vt/custom-crm/issues/4) |
 | [#9](https://github.com/Hardeep-vt/custom-crm/issues/9) **T08** | Auth API: login, current user, role checks | backend | [#8](https://github.com/Hardeep-vt/custom-crm/issues/8) |
 | [#10](https://github.com/Hardeep-vt/custom-crm/issues/10) **T09** | Login UI: login page, protected routes, logout | frontend | [#5](https://github.com/Hardeep-vt/custom-crm/issues/5), [#9](https://github.com/Hardeep-vt/custom-crm/issues/9) |
 
@@ -223,7 +223,7 @@ Demo data and the HubSpot comparison.
 
 | Issue | Task | Area | Depends on |
 |---|---|---|---|
-| [#41](https://github.com/Hardeep-vt/custom-crm/issues/41) **T40** | Demo data: a role-play company selling a Zoom-like product | backend | [#26](https://github.com/Hardeep-vt/custom-crm/issues/26), [#31](https://github.com/Hardeep-vt/custom-crm/issues/31) |
+| [#41](https://github.com/Hardeep-vt/custom-crm/issues/41) **T40** | Demo data (deferred; starter records and seed scripts removed from the shared database) | backend | [#26](https://github.com/Hardeep-vt/custom-crm/issues/26), [#31](https://github.com/Hardeep-vt/custom-crm/issues/31) |
 | [#42](https://github.com/Hardeep-vt/custom-crm/issues/42) **T41** | HubSpot comparison: role-play the sales flow and write up the gaps | docs | [#37](https://github.com/Hardeep-vt/custom-crm/issues/37), [#38](https://github.com/Hardeep-vt/custom-crm/issues/38), [#39](https://github.com/Hardeep-vt/custom-crm/issues/39), [#40](https://github.com/Hardeep-vt/custom-crm/issues/40), [#41](https://github.com/Hardeep-vt/custom-crm/issues/41) |
 
 ## Later (not in v1, not yet broken into tasks)
