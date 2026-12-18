@@ -16,8 +16,7 @@
   - Reps see/manage their own tasks; the Sales Lead can see all tasks and assign tasks to any rep.
   - Frontend `/tasks` (`TasksPage.tsx`) with Overdue / Today / Upcoming / Done grouping, edit/complete/reopen/delete, rep filter, and `?company_id=` / `?contact_id=` pre-fill.
   - `TaskSummary.tsx` embedded in the **Tasks** tab of `CompanyDetailPage` and `ContactDetailPage`, plus the top 24-hour / overdue `ReminderBanner` and live sidebar open-task badge.
-- **Demo Seed (`T40` subset):**
-  - `python -m app.seed_demo` seeds 5 dev users, 20 companies, 40 contacts, company/contact notes, and 60 tasks.
+- **Database:** The team uses one Neon database. Demo record and user seed scripts were removed. Create and edit CRM records through the API/UI.
 
 ## What Is Left for Teammates ("Coming soon" in the UI)
 
