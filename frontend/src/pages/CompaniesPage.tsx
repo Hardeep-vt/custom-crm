@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Building2, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { apiFetch } from "../api/client";
 import { fetchCompanies } from "../api/companies";
@@ -17,8 +17,9 @@ const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD",
 
 export function CompaniesPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
   const [ownerFilter, setOwnerFilter] = useState("");
   const [industryFilter, setIndustryFilter] = useState("");
   const [cityFilter, setCityFilter] = useState("");

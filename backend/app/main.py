@@ -10,8 +10,9 @@ from app.db import get_db
 from app.routers.auth import router as auth_router
 from app.routers.companies import router as companies_router
 from app.routers.contacts import router as contacts_router
+from app.routers.tasks import router as tasks_router
 from app.routers.users import router as users_router
-from app.storage import check_storage_connection
+from app.storage_health import check_storage_connection
 
 settings = get_settings()
 
@@ -27,6 +28,7 @@ app.include_router(auth_router)
 app.include_router(companies_router)
 app.include_router(contacts_router)
 app.include_router(users_router)
+app.include_router(tasks_router)
 
 
 @app.get("/")
