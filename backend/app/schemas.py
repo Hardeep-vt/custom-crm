@@ -299,6 +299,142 @@ class ContactListRead(BaseModel):
     limit: int
 
 
+class PipelineStageRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    sort_order: int
+    is_won: bool
+    is_lost: bool
+
+
+class PipelineRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    stages: list[PipelineStageRead]
+
+
+class DealPipelineRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+
+
+class DealCompanyRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+
+
+class DealOwnerRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+
+
+class DealContactRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    first_name: str
+    last_name: str
+
+
+class DealFields(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    pipeline_id: UUID
+    stage_id: UUID
+    company_id: UUID
+    owner_id: UUID | None = None
+    primary_contact_id: UUID | None = None
+    expected_close_date: date | None = None
+    priority: Literal["low", "medium", "high"] = "medium"
+    amount: Decimal | None = Field(default=None, ge=0, max_digits=16, decimal_places=2)
+
+    @field_validator("name")
+    @classmethod
+    def deal_name_not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Deal name must not be blank")
+        return value
+
+
+class DealCreate(DealFields):
+    pass
+
+
+class DealUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    pipeline_id: UUID | None = None
+    stage_id: UUID | None = None
+    company_id: UUID | None = None
+    owner_id: UUID | None = None
+    primary_contact_id: UUID | None = None
+    expected_close_date: date | None = None
+    priority: Literal["low", "medium", "high"] | None = None
+    amount: Decimal | None = Field(default=None, ge=0, max_digits=16, decimal_places=2)
+
+    @field_validator("name")
+    @classmethod
+    def optional_deal_name_not_blank(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("Deal name must not be blank")
+        return value
+
+
+class DealRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+    pipeline_id: UUID
+    pipeline: DealPipelineRead
+    stage_id: UUID
+    stage: PipelineStageRead
+    company_id: UUID
+    company: DealCompanyRead
+    owner_id: UUID
+    owner: DealOwnerRead
+    primary_contact_id: UUID | None
+    primary_contact: DealContactRead | None
+    expected_close_date: date | None
+    priority: str
+    amount: Decimal | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class DealListRead(BaseModel):
+    items: list[DealRead]
+    total: int
+    offset: int
+    limit: int
+
+
+class DealStageHistoryRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    deal_id: UUID
+    previous_stage_id: UUID
+    previous_stage: PipelineStageRead
+    new_stage_id: UUID
+    new_stage: PipelineStageRead
+    changed_by_id: UUID
+    changed_by: DealOwnerRead
+    changed_at: datetime
+
+
 class ContactMoveRequest(BaseModel):
     new_company_id: UUID | None
 
