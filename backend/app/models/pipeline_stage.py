@@ -17,7 +17,7 @@ from app.models.pipeline import Pipeline
 
 
 class PipelineStage(UUIDTimestampMixin, Base):
-    """An ordered stage within a sales pipeline."""
+    """An ordered step within a sales pipeline."""
 
     __tablename__ = "pipeline_stages"
     __table_args__ = (
@@ -33,7 +33,7 @@ class PipelineStage(UUIDTimestampMixin, Base):
     )
 
     pipeline_id: Mapped[UUID] = mapped_column(
-        ForeignKey("pipelines.id", ondelete="CASCADE"),
+        ForeignKey("pipelines.id", ondelete="RESTRICT"),
         nullable=False,
     )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -51,4 +51,4 @@ class PipelineStage(UUIDTimestampMixin, Base):
         server_default=false(),
     )
 
-    pipeline: Mapped[Pipeline] = relationship(lazy="joined")
+    pipeline: Mapped[Pipeline] = relationship(back_populates="stages", lazy="joined")

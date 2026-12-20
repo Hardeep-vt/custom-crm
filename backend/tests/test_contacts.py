@@ -139,3 +139,51 @@ def test_move_records_company_history_and_exposes_former_contact(
     assert old_affiliation["ended_at"] is not None
     assert past_contacts.status_code == 200
     assert [item["id"] for item in past_contacts.json()] == [contact_id]
+
+
+def test_contact_notes_are_shared_but_only_author_or_lead_can_manage(
+    client: TestClient,
+    contact_data: dict[str, User | Company],
+) -> None:
+    owner = contact_data["owner"]
+    other = contact_data["other"]
+    lead = contact_data["lead"]
+    assert isinstance(owner, User) and isinstance(other, User) and isinstance(lead, User)
+    contact = client.post(
+        "/api/contacts", headers=auth(owner), json={"first_name": "Ada", "last_name": "Lovelace"}
+    ).json()
+    path = f"/api/contacts/{contact['id']}/notes"
+
+    assert client.get(path).status_code == 401
+    assert client.post(path, headers=auth(other), json={"body": "   "}).status_code == 422
+    created = client.post(path, headers=auth(other), json={"body": "  Called about renewal.  "})
+    assert created.status_code == 201
+    note = created.json()
+    assert note["body"] == "Called about renewal."
+    assert note["author_id"] == str(other.id)
+    assert note["author"]["name"] == other.name
+    assert client.get(path, headers=auth(owner)).json()[0]["id"] == note["id"]
+
+    note_path = f"{path}/{note['id']}"
+    assert client.patch(note_path, headers=auth(owner), json={"body": "No"}).status_code == 403
+    assert client.delete(note_path, headers=auth(owner)).status_code == 403
+    edited = client.patch(note_path, headers=auth(lead), json={"body": "Lead update"})
+    assert edited.status_code == 200
+    assert edited.json()["body"] == "Lead update"
+    assert client.delete(note_path, headers=auth(other)).status_code == 204
+    assert client.get(path, headers=auth(owner)).json() == []
+
+
+def test_contact_notes_are_not_available_for_archived_contacts(
+    client: TestClient,
+    contact_data: dict[str, User | Company],
+) -> None:
+    owner = contact_data["owner"]
+    assert isinstance(owner, User)
+    contact = client.post(
+        "/api/contacts", headers=auth(owner), json={"first_name": "Ada", "last_name": "Lovelace"}
+    ).json()
+    path = f"/api/contacts/{contact['id']}/notes"
+    assert client.delete(f"/api/contacts/{contact['id']}", headers=auth(owner)).status_code == 204
+    assert client.get(path, headers=auth(owner)).status_code == 404
+    assert client.post(path, headers=auth(owner), json={"body": "Too late"}).status_code == 404

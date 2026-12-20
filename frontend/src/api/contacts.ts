@@ -42,6 +42,16 @@ export interface ContactCompanyHistory {
   ended_at: string | null;
 }
 
+export interface ContactNote {
+  id: string;
+  contact_id: string;
+  author_id: string;
+  author: { id: string; name: string };
+  body: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface ContactFilters {
   q?: string;
   owner_id?: string;
@@ -74,6 +84,31 @@ export async function fetchContact(contactId: string): Promise<Contact> {
 
 export async function fetchContactHistory(contactId: string): Promise<ContactCompanyHistory[]> {
   return readResponse(await apiFetch(`/api/contacts/${contactId}/history`), "Could not load employment history");
+}
+
+export async function fetchContactNotes(contactId: string): Promise<ContactNote[]> {
+  return readResponse(await apiFetch(`/api/contacts/${contactId}/notes`), "Could not load contact notes");
+}
+
+export async function createContactNote(contactId: string, body: string): Promise<ContactNote> {
+  return readResponse(await apiFetch(`/api/contacts/${contactId}/notes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ body }),
+  }), "Could not add contact note");
+}
+
+export async function updateContactNote(contactId: string, noteId: string, body: string): Promise<ContactNote> {
+  return readResponse(await apiFetch(`/api/contacts/${contactId}/notes/${noteId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ body }),
+  }), "Could not update contact note");
+}
+
+export async function deleteContactNote(contactId: string, noteId: string): Promise<void> {
+  const response = await apiFetch(`/api/contacts/${contactId}/notes/${noteId}`, { method: "DELETE" });
+  if (!response.ok) await readResponse(response, "Could not delete contact note");
 }
 
 export async function moveContact(contactId: string, newCompanyId: string | null): Promise<Contact> {

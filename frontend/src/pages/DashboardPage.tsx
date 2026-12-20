@@ -9,6 +9,7 @@ import {
   CircleAlert,
   Clock3,
   Database,
+  ListChecks,
   LoaderCircle,
   RefreshCw,
   Sparkles,
@@ -17,25 +18,97 @@ import {
 import { Link } from "react-router";
 
 import { fetchHealth } from "../api/client";
-
-const metrics = [
-  { label: "Open deals", value: "--", note: "Your opportunities at a glance", Icon: BriefcaseBusiness },
-  { label: "Companies", value: "--", note: "Accounts in your workspace", Icon: Building2 },
-  { label: "Contacts", value: "--", note: "People behind the relationships", Icon: UsersRound },
-];
+import { fetchCompanies } from "../api/companies";
+import { fetchContacts } from "../api/contacts";
+import { useAuth } from "../auth/AuthProvider";
+import { request, type Task } from "./TasksPage";
 
 const workspaceModules = [
-  { label: "Companies", description: "Organize the accounts you work with", Icon: Building2, to: "/companies" },
-  { label: "Contacts", description: "Keep people and relationships connected", Icon: UsersRound, to: "/contacts" },
-  { label: "Deals & pipeline", description: "Follow opportunities through each stage", Icon: Activity, to: "/pipeline" },
+  {
+    label: "Companies",
+    description: "Organize the accounts you work with and share account notes",
+    Icon: Building2,
+    to: "/companies",
+  },
+  {
+    label: "Contacts",
+    description: "Keep people, notes, and company history connected",
+    Icon: UsersRound,
+    to: "/contacts",
+  },
+  {
+    label: "Tasks & meeting reminders",
+    description: "Schedule follow-ups and meetings with 24-hour reminders",
+    Icon: ListChecks,
+    to: "/tasks",
+  },
+  {
+    label: "Deals & pipeline (Coming soon)",
+    description: "Opportunity tracking and stage pipeline will arrive here soon",
+    Icon: Activity,
+    to: "/deals",
+  },
 ];
 
 export function DashboardPage() {
+  const { user } = useAuth();
   const health = useQuery({
     queryKey: ["api", "health"],
     queryFn: ({ signal }) => fetchHealth(signal),
     refetchInterval: 30_000,
   });
+  const companiesQuery = useQuery({
+    queryKey: ["dashboard-companies-count"],
+    queryFn: ({ signal }) => fetchCompanies({ limit: 1 }, signal),
+  });
+  const contactsQuery = useQuery({
+    queryKey: ["dashboard-contacts-count"],
+    queryFn: ({ signal }) => fetchContacts({ limit: 1 }, signal),
+  });
+  const tasksQuery = useQuery({
+    queryKey: ["tasks"],
+    queryFn: () => request<Task[]>("/api/tasks"),
+    refetchInterval: 60_000,
+  });
+
+  const nowMs = new Date().getTime();
+  const myOpenTasks = (tasksQuery.data ?? []).filter(
+    (t) => t.status === "open" && t.assignee_id === user?.id,
+  );
+  const myOverdueTasks = myOpenTasks.filter((t) => new Date(t.due_at).getTime() < nowMs);
+
+  const metrics = [
+    {
+      label: "Companies",
+      value: companiesQuery.data ? String(companiesQuery.data.total) : "—",
+      note: "Accounts in your workspace",
+      Icon: Building2,
+      to: "/companies",
+    },
+    {
+      label: "Contacts",
+      value: contactsQuery.data ? String(contactsQuery.data.total) : "—",
+      note: "People behind the relationships",
+      Icon: UsersRound,
+      to: "/contacts",
+    },
+    {
+      label: "My open tasks",
+      value: tasksQuery.data ? String(myOpenTasks.length) : "—",
+      note: tasksQuery.data
+        ? `${myOverdueTasks.length} overdue right now`
+        : "Meetings & follow-up reminders",
+      Icon: ListChecks,
+      to: "/tasks",
+    },
+    {
+      label: "Deals",
+      value: "Coming soon",
+      note: "Opportunities pipeline",
+      Icon: BriefcaseBusiness,
+      to: "/deals",
+    },
+  ];
 
   const isHealthy = health.data?.status === "ok";
   const lastChecked = health.dataUpdatedAt
@@ -52,7 +125,7 @@ export function DashboardPage() {
             Your workspace
           </p>
           <h1 className="text-[30px] font-semibold tracking-[-0.045em] text-[#14211f] sm:text-[36px]">
-            Good morning
+            Welcome, {user?.name.split(" ")[0] || "back"}
           </h1>
           <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">
             Your sales workspace, ready for the conversations that move things forward.
@@ -77,14 +150,22 @@ export function DashboardPage() {
               Make every customer conversation count.
             </h2>
             <p className="mt-3 max-w-[470px] text-[13px] leading-6 text-emerald-50/65">
-              Customer records, opportunities, and next steps will come together here as the CRM takes shape.
+              Manage companies, contacts, notes, and meeting reminders from one place.
             </p>
-            <Link
-              to="/companies"
-              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#b8ed79] px-4 py-2.5 text-xs font-semibold text-[#17251f] transition hover:bg-[#c9f79a]"
-            >
-              Explore companies <ArrowRight size={14} />
-            </Link>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                to="/companies"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#b8ed79] px-4 py-2.5 text-xs font-semibold text-[#17251f] transition hover:bg-[#c9f79a]"
+              >
+                Explore companies <ArrowRight size={14} />
+              </Link>
+              <Link
+                to="/tasks"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/20"
+              >
+                Schedule meeting / task <ArrowRight size={14} />
+              </Link>
+            </div>
           </div>
           <div className="hero-decoration absolute bottom-7 right-8 hidden h-[116px] w-[116px] items-center justify-center rounded-[30px] border border-white/[0.12] bg-white/[0.04] lg:flex">
             <div className="flex h-[76px] w-[76px] items-center justify-center rounded-[24px] border border-white/[0.12] bg-[#b8ed79] text-[#18342d] shadow-xl shadow-black/10">
@@ -104,13 +185,23 @@ export function DashboardPage() {
         />
       </section>
 
-      <section aria-label="Workspace metrics" className="grid gap-4 md:grid-cols-3">
-        {metrics.map(({ label, value, note, Icon }) => (
-          <div key={label} className="metric-card rounded-2xl border border-slate-200/80 bg-white p-5">
+      <section aria-label="Workspace metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {metrics.map(({ label, value, note, Icon, to }) => (
+          <Link
+            key={label}
+            to={to}
+            className="metric-card group rounded-2xl border border-slate-200/80 bg-white p-5 transition hover:border-emerald-200"
+          >
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-xs font-medium text-slate-500">{label}</p>
-                <p className="mt-4 text-[30px] font-semibold tracking-[-0.05em] text-slate-800">{value}</p>
+                <p
+                  className={`mt-4 font-semibold tracking-[-0.04em] text-slate-800 ${
+                    value === "Coming soon" ? "text-lg text-slate-500" : "text-[30px]"
+                  }`}
+                >
+                  {value}
+                </p>
               </div>
               <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
                 <Icon size={17} strokeWidth={1.8} />
@@ -118,9 +209,12 @@ export function DashboardPage() {
             </div>
             <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
               <span className="text-[11px] text-slate-400">{note}</span>
-              <ArrowUpRight className="text-slate-300" size={14} />
+              <ArrowUpRight
+                className="text-slate-300 transition group-hover:text-emerald-700"
+                size={14}
+              />
             </div>
-          </div>
+          </Link>
         ))}
       </section>
 
@@ -128,11 +222,15 @@ export function DashboardPage() {
         <div className="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-7">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold tracking-tight text-slate-800">Workspace modules</h2>
-              <p className="mt-1 text-xs text-slate-400">Your CRM foundations are ready to grow.</p>
+              <h2 className="text-sm font-semibold tracking-tight text-slate-800">
+                Workspace modules
+              </h2>
+              <p className="mt-1 text-xs text-slate-400">
+                Your CRM foundations are ready to grow.
+              </p>
             </div>
             <span className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-[10px] font-medium text-slate-500">
-              6 areas
+              {workspaceModules.length} areas
             </span>
           </div>
           <div className="mt-5 divide-y divide-slate-100">
@@ -147,9 +245,14 @@ export function DashboardPage() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-semibold text-slate-700">{label}</span>
-                  <span className="mt-1 block truncate text-[11px] text-slate-400">{description}</span>
+                  <span className="mt-1 block truncate text-[11px] text-slate-400">
+                    {description}
+                  </span>
                 </span>
-                <ArrowRight className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-emerald-700" size={15} />
+                <ArrowRight
+                  className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-emerald-700"
+                  size={15}
+                />
               </Link>
             ))}
           </div>
@@ -163,8 +266,8 @@ export function DashboardPage() {
             <h2 className="text-sm font-semibold tracking-tight text-slate-800">Getting started</h2>
           </div>
           <p className="mt-4 text-[13px] leading-6 text-slate-500">
-            This is your CRM foundation. As the workspace grows, you will be able to manage customer records,
-            log activity, and plan follow-ups from one place.
+            Manage companies, contacts, contact notes, and meeting/task reminders today. Deals and
+            pipeline stages will connect here once the deals module is added.
           </p>
           <div className="mt-5 flex items-center gap-2 rounded-xl bg-slate-50 px-3.5 py-3 text-[11px] leading-5 text-slate-500">
             <Check className="shrink-0 text-emerald-600" size={15} />

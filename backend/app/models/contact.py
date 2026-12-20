@@ -32,3 +32,8 @@ class Contact(UUIDTimestampMixin, Base):
 
     owner: Mapped[User] = relationship(lazy="joined")
     company: Mapped[Company | None] = relationship(lazy="joined")
+    notes: Mapped[list["ContactNote"]] = relationship(
+        back_populates="contact",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )

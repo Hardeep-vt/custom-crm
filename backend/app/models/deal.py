@@ -1,16 +1,9 @@
 from datetime import date, datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import (
-    CheckConstraint,
-    Date,
-    DateTime,
-    ForeignKey,
-    Index,
-    Numeric,
-    String,
-)
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -21,9 +14,12 @@ from app.models.pipeline import Pipeline
 from app.models.pipeline_stage import PipelineStage
 from app.models.user import User
 
+if TYPE_CHECKING:
+    from app.models.deal_stage_history import DealStageHistory
+
 
 class Deal(UUIDTimestampMixin, Base):
-    """A sales opportunity associated with a company and pipeline stage."""
+    """A USD-valued business opportunity tracked through a pipeline."""
 
     __tablename__ = "deals"
     __table_args__ = (
@@ -33,14 +29,13 @@ class Deal(UUIDTimestampMixin, Base):
         ),
         CheckConstraint(
             "amount IS NULL OR amount >= 0",
-            name="ck_deals_amount",
+            name="ck_deals_amount_nonnegative",
         ),
         Index("ix_deals_pipeline_id", "pipeline_id"),
         Index("ix_deals_stage_id", "stage_id"),
         Index("ix_deals_company_id", "company_id"),
         Index("ix_deals_owner_id", "owner_id"),
         Index("ix_deals_primary_contact_id", "primary_contact_id"),
-        Index("ix_deals_expected_close_date", "expected_close_date"),
     )
 
     name: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -64,17 +59,9 @@ class Deal(UUIDTimestampMixin, Base):
         ForeignKey("contacts.id", ondelete="SET NULL"),
         nullable=True,
     )
-    expected_close_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    priority: Mapped[str] = mapped_column(
-        String(16),
-        nullable=False,
-        default="medium",
-        server_default="medium",
-    )
-    amount: Mapped[Decimal | None] = mapped_column(
-        Numeric(16, 2),
-        nullable=True,
-    )
+    expected_close_date: Mapped[date | None] = mapped_column(Date)
+    priority: Mapped[str] = mapped_column(String(16), nullable=False, default="medium")
+    amount: Mapped[Decimal | None] = mapped_column(Numeric(16, 2))
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     pipeline: Mapped[Pipeline] = relationship(lazy="joined")
@@ -82,3 +69,8 @@ class Deal(UUIDTimestampMixin, Base):
     company: Mapped[Company] = relationship(lazy="joined")
     owner: Mapped[User] = relationship(lazy="joined")
     primary_contact: Mapped[Contact | None] = relationship(lazy="joined")
+    stage_history: Mapped[list["DealStageHistory"]] = relationship(
+        back_populates="deal",
+        order_by="DealStageHistory.changed_at",
+        passive_deletes=True,
+    )

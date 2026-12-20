@@ -1,17 +1,20 @@
 import { Navigate, Route, Routes } from "react-router";
 
 import { AuthProvider } from "./auth/AuthProvider";
-import { RequireAuth } from "./components/RequireAuth";
 import { AppLayout } from "./components/AppLayout";
-import { DashboardPage } from "./pages/DashboardPage";
+import { RequireAuth } from "./components/RequireAuth";
 import { CompaniesPage } from "./pages/CompaniesPage";
 import { CompanyDetailPage } from "./pages/CompanyDetailPage";
 import { CompanyFormPage } from "./pages/CompanyFormPage";
 import { ContactDetailPage } from "./pages/ContactDetailPage";
 import { ContactFormPage } from "./pages/ContactFormPage";
 import { ContactsPage } from "./pages/ContactsPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { DealDetailsPage } from "./pages/DealDetailsPage";
+import { DealsPage } from "./pages/DealsPage";
 import { LoginPage } from "./pages/LoginPage";
-import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { PipelineBoardPage } from "./pages/PipelineBoardPage";
+import { TasksPage } from "./pages/TasksPage";
 
 export default function App() {
   return (
@@ -32,33 +35,10 @@ export default function App() {
             <Route path="contacts/new" element={<ContactFormPage />} />
             <Route path="contacts/:contactId" element={<ContactDetailPage />} />
             <Route path="contacts/:contactId/edit" element={<ContactFormPage />} />
-            <Route
-              path="deals"
-              element={
-                <PlaceholderPage
-                  title="Deals"
-                  description="Track each opportunity from first conversation through close."
-                />
-              }
-            />
-            <Route
-              path="pipeline"
-              element={
-                <PlaceholderPage
-                  title="Pipeline"
-                  description="See where active opportunities are moving across your sales stages."
-                />
-              }
-            />
-            <Route
-              path="tasks"
-              element={
-                <PlaceholderPage
-                  title="Tasks"
-                  description="Plan follow-ups and keep the next action visible for every deal."
-                />
-              }
-            />
+            <Route path="deals" element={<DealsPage />} />
+            <Route path="deals/:dealId" element={<DealDetailsPage />} />
+            <Route path="pipeline" element={<PipelineBoardPage />} />
+            <Route path="tasks" element={<TasksPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>

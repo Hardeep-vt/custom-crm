@@ -6,13 +6,16 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Company, Contact, ContactCompanyHistory, User
-from app.permissions import can_edit
+from app.models import Company, Contact, ContactCompanyHistory, ContactNote, User
+from app.permissions import can_edit, can_manage_note
 from app.schemas import (
     ContactCompanyHistoryRead,
     ContactCreate,
     ContactListRead,
     ContactMoveRequest,
+    ContactNoteCreate,
+    ContactNoteRead,
+    ContactNoteUpdate,
     ContactRead,
     ContactUpdate,
 )
@@ -229,5 +232,82 @@ def archive_contact(
     if not can_edit(user, contact):
         raise HTTPException(status_code=403, detail="You cannot archive this contact")
     contact.archived_at = datetime.now(UTC)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{contact_id}/notes", response_model=list[ContactNoteRead])
+def list_contact_notes(
+    contact_id: UUID,
+    db: Session = Depends(get_db),
+    _user: User = Depends(current_user),
+) -> list[ContactNote]:
+    get_active_contact(db, contact_id)
+    return list(
+        db.scalars(
+            select(ContactNote)
+            .where(ContactNote.contact_id == contact_id)
+            .order_by(ContactNote.created_at.desc(), ContactNote.id)
+        )
+    )
+
+
+@router.post(
+    "/{contact_id}/notes", response_model=ContactNoteRead, status_code=status.HTTP_201_CREATED
+)
+def create_contact_note(
+    contact_id: UUID,
+    payload: ContactNoteCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+) -> ContactNote:
+    get_active_contact(db, contact_id)
+    note = ContactNote(contact_id=contact_id, author_id=user.id, body=payload.body)
+    db.add(note)
+    db.commit()
+    db.refresh(note)
+    return note
+
+
+def get_contact_note(db: Session, contact_id: UUID, note_id: UUID) -> ContactNote:
+    get_active_contact(db, contact_id)
+    note = db.scalar(
+        select(ContactNote).where(ContactNote.id == note_id, ContactNote.contact_id == contact_id)
+    )
+    if note is None:
+        raise HTTPException(status_code=404, detail="Contact note not found")
+    return note
+
+
+@router.patch("/{contact_id}/notes/{note_id}", response_model=ContactNoteRead)
+def update_contact_note(
+    contact_id: UUID,
+    note_id: UUID,
+    payload: ContactNoteUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+) -> ContactNote:
+    note = get_contact_note(db, contact_id, note_id)
+    if not can_manage_note(user, note):
+        raise HTTPException(status_code=403, detail="Only the author or a lead may edit this note")
+    note.body = payload.body
+    db.commit()
+    db.refresh(note)
+    return note
+
+
+@router.delete("/{contact_id}/notes/{note_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_contact_note(
+    contact_id: UUID,
+    note_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+) -> Response:
+    note = get_contact_note(db, contact_id, note_id)
+    if not can_manage_note(user, note):
+        raise HTTPException(
+            status_code=403, detail="Only the author or a lead may delete this note"
+        )
+    db.delete(note)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

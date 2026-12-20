@@ -8,13 +8,13 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables or local env files."""
 
     model_config = SettingsConfigDict(
-        # Keep local secrets in .env and let Neon-provided values override them.
+        # Keep Neon credentials in ignored local files, never in source control.
         env_file=(".env", ".env.local"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
-    database_url: str = "postgresql+psycopg://crm:%40crm123@localhost:5433/custom_crm"
+    database_url: str
     database_url_unpooled: str | None = None
     secret_key: str = "development-only-change-me-please-rotate"
     cors_origins: list[str] = ["http://localhost:5173"]

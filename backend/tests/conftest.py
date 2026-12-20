@@ -1,4 +1,8 @@
+import os
 from collections.abc import Generator
+
+# Tests use disposable SQLite sessions and must never connect to the shared Neon database.
+os.environ["DATABASE_URL"] = "sqlite+pysqlite:///:memory:"
 
 import pytest
 from sqlalchemy import create_engine
