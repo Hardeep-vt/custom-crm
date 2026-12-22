@@ -21,7 +21,12 @@ export function PipelineBoardPage() {
     mutationFn: ({ dealId, stageId }: { dealId: string; stageId: string }) => moveDeal(dealId, stageId),
     onSuccess: async () => {
       setNotice({ text: "Deal moved successfully." });
-      await Promise.all([queryClient.invalidateQueries({ queryKey: ["deals"] }), queryClient.invalidateQueries({ queryKey: ["deal"] }), queryClient.invalidateQueries({ queryKey: ["deal-stage-history"] })]);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["deals"] }),
+        queryClient.invalidateQueries({ queryKey: ["deal"] }),
+        queryClient.invalidateQueries({ queryKey: ["deal-stage-history"] }),
+        queryClient.invalidateQueries({ queryKey: ["timeline"] }),
+      ]);
     },
     onError: (error) => setNotice({ text: error.message || "Could not move deal. Please try again.", error: true }),
   });

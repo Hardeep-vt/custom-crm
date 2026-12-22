@@ -6,7 +6,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Company, CompanyNote, Contact, ContactCompanyHistory, User
+from app.models import Company, CompanyNote, Contact, ContactCompanyHistory, Deal, Task, User
 from app.permissions import can_edit, can_manage_note
 from app.schemas import (
     CompanyCreate,
@@ -15,10 +15,13 @@ from app.schemas import (
     CompanyNoteRead,
     CompanyNoteUpdate,
     CompanyRead,
+    CompanyReassignRequest,
+    CompanyReassignResult,
     CompanyUpdate,
     ContactRead,
 )
-from app.security import current_user
+from app.security import current_user, require_lead
+from app.services.notifications import create_notification_if_new
 
 router = APIRouter(prefix="/api/companies", tags=["companies"])
 
@@ -273,3 +276,87 @@ def delete_company_note(
     db.delete(note)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{company_id}/reassign", response_model=CompanyReassignResult)
+def reassign_company(
+    company_id: UUID,
+    payload: CompanyReassignRequest,
+    db: Session = Depends(get_db),
+    lead: User = Depends(require_lead),
+) -> CompanyReassignResult:
+    """Reassign a company and optionally cascade to open deals, contacts, and open tasks."""
+    company = get_active_company(db, company_id)
+    new_owner = get_active_owner(db, payload.new_owner_id)
+
+    company.owner_id = new_owner.id
+    moved_deals_count = 0
+    moved_contacts_count = 0
+    moved_tasks_count = 0
+
+    if payload.move_open_deals:
+        company_deals = list(
+            db.scalars(
+                select(Deal).where(
+                    Deal.company_id == company.id,
+                    Deal.archived_at.is_(None),
+                )
+            )
+        )
+        for deal in company_deals:
+            # Closed deals keep their original owner for credit and stats (A16).
+            if not deal.stage.is_won and not deal.stage.is_lost and deal.owner_id != new_owner.id:
+                deal.owner_id = new_owner.id
+                moved_deals_count += 1
+
+    if payload.move_contacts:
+        contacts = list(
+            db.scalars(
+                select(Contact).where(
+                    Contact.company_id == company.id,
+                    Contact.archived_at.is_(None),
+                )
+            )
+        )
+        for contact in contacts:
+            if contact.owner_id != new_owner.id:
+                contact.owner_id = new_owner.id
+                moved_contacts_count += 1
+
+    if payload.move_open_tasks:
+        open_tasks = list(
+            db.scalars(
+                select(Task).where(
+                    Task.company_id == company.id,
+                    Task.status == "open",
+                )
+            )
+        )
+        for task in open_tasks:
+            if task.assignee_id != new_owner.id:
+                task.assignee_id = new_owner.id
+                moved_tasks_count += 1
+
+    if new_owner.id != lead.id:
+        create_notification_if_new(
+            db,
+            user_id=new_owner.id,
+            kind="reassignment",
+            title=f"Account assigned to you: {company.name}",
+            body=(
+                f"{lead.name} reassigned {company.name} to you"
+                f" ({moved_deals_count} open deals, {moved_contacts_count} contacts, "
+                f"{moved_tasks_count} open tasks)."
+            ),
+            link_url=f"/companies/{company.id}",
+            company_id=company.id,
+        )
+
+    db.commit()
+    db.refresh(company)
+    return CompanyReassignResult(
+        company=CompanyRead.model_validate(company),
+        moved_deals_count=moved_deals_count,
+        moved_contacts_count=moved_contacts_count,
+        moved_tasks_count=moved_tasks_count,
+    )

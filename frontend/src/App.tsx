@@ -12,6 +12,7 @@ import { ContactsPage } from "./pages/ContactsPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DealDetailsPage } from "./pages/DealDetailsPage";
 import { DealsPage } from "./pages/DealsPage";
+import { LeadOverviewPage } from "./pages/LeadOverviewPage";
 import { LoginPage } from "./pages/LoginPage";
 import { PipelineBoardPage } from "./pages/PipelineBoardPage";
 import { TasksPage } from "./pages/TasksPage";
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="deals/:dealId" element={<DealDetailsPage />} />
             <Route path="pipeline" element={<PipelineBoardPage />} />
             <Route path="tasks" element={<TasksPage />} />
+            <Route path="lead-overview" element={<LeadOverviewPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
