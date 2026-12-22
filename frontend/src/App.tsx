@@ -10,8 +10,10 @@ import { ContactDetailPage } from "./pages/ContactDetailPage";
 import { ContactFormPage } from "./pages/ContactFormPage";
 import { ContactsPage } from "./pages/ContactsPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { DealDetailsPage } from "./pages/DealDetailsPage";
+import { DealsPage } from "./pages/DealsPage";
 import { LoginPage } from "./pages/LoginPage";
-import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { PipelineBoardPage } from "./pages/PipelineBoardPage";
 import { TasksPage } from "./pages/TasksPage";
 
 export default function App() {
@@ -33,24 +35,9 @@ export default function App() {
             <Route path="contacts/new" element={<ContactFormPage />} />
             <Route path="contacts/:contactId" element={<ContactDetailPage />} />
             <Route path="contacts/:contactId/edit" element={<ContactFormPage />} />
-            <Route
-              path="deals"
-              element={
-                <PlaceholderPage
-                  title="Deals"
-                  description="Deals are coming soon. Track each opportunity from first conversation through close."
-                />
-              }
-            />
-            <Route
-              path="pipeline"
-              element={
-                <PlaceholderPage
-                  title="Pipeline"
-                  description="Sales pipeline is coming soon. See where active opportunities are moving across stages."
-                />
-              }
-            />
+            <Route path="deals" element={<DealsPage />} />
+            <Route path="deals/:dealId" element={<DealDetailsPage />} />
+            <Route path="pipeline" element={<PipelineBoardPage />} />
             <Route path="tasks" element={<TasksPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
