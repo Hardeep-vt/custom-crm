@@ -1,18 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  BriefcaseBusiness,
   Building2,
-  CalendarDays,
   ExternalLink,
   FileText,
   LoaderCircle,
+  MessageSquareHeart,
   Pencil,
   Plus,
   Trash2,
+  UserCheck,
 } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
+import {
+  createCompanyFeedback,
+  deleteCompanyFeedback,
+  fetchCompanyFeedback,
+  type CustomerFeedbackDraft,
+} from "../api/activities";
 import {
   archiveCompany,
   createCompanyNote,
@@ -24,8 +32,11 @@ import {
   type CompanyNote,
 } from "../api/companies";
 import { fetchContacts, fetchFormerCompanyContacts } from "../api/contacts";
+import { fetchDeals } from "../api/deals";
 import { useAuth } from "../auth/AuthProvider";
+import { ReassignModal } from "../components/ReassignModal";
 import { TaskSummary } from "../components/TaskSummary";
+import { VisualTimeline } from "../components/VisualTimeline";
 
 type DetailTab = "overview" | "context" | "contacts" | "deals" | "timeline" | "tasks";
 const tabs: { id: DetailTab; label: string }[] = [
@@ -51,6 +62,8 @@ export function CompanyDetailPage() {
   const [newNote, setNewNote] = useState("");
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [reassignOpen, setReassignOpen] = useState(false);
+  const [reassignNotice, setReassignNotice] = useState<string | null>(null);
 
   const companyQuery = useQuery({
     queryKey: ["company", companyId],
@@ -156,7 +169,16 @@ export function CompanyDetailPage() {
           </div>
         </div>
         {canEditCompany && (
-          <div className="flex gap-2 sm:shrink-0">
+          <div className="flex flex-wrap gap-2 sm:shrink-0">
+            {user?.role === "lead" && (
+              <button
+                type="button"
+                onClick={() => setReassignOpen(true)}
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
+              >
+                <UserCheck size={14} /> Reassign
+              </button>
+            )}
             <Link
               to={`/companies/${company.id}/edit`}
               className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -180,6 +202,32 @@ export function CompanyDetailPage() {
         )}
       </header>
 
+      {reassignNotice && (
+        <p
+          role="status"
+          className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900"
+        >
+          <span>{reassignNotice}</span>
+          <button type="button" onClick={() => setReassignNotice(null)} className="underline">
+            Dismiss
+          </button>
+        </p>
+      )}
+
+      {reassignOpen && (
+        <ReassignModal
+          mode="company"
+          recordId={company.id}
+          recordName={company.name}
+          currentOwnerId={company.owner_id}
+          onClose={() => setReassignOpen(false)}
+          onDone={(summary) => {
+            setReassignOpen(false);
+            setReassignNotice(summary);
+          }}
+        />
+      )}
+
       <nav
         aria-label="Company sections"
         className="flex gap-1 overflow-x-auto border-b border-slate-200"
@@ -200,7 +248,21 @@ export function CompanyDetailPage() {
         ))}
       </nav>
 
-      {tab === "overview" && <Overview company={company} />}
+      {tab === "overview" && (
+        <div className="space-y-5">
+          <Overview company={company} />
+          <CompanyFeedbackSection companyId={company.id} currentUserId={user?.id} isLead={user?.role === "lead"} />
+        </div>
+      )}
+      {tab === "deals" && <CompanyDeals companyId={company.id} />}
+      {tab === "timeline" && (
+        <VisualTimeline
+          scope="company"
+          scopeId={company.id}
+          entityName={company.name}
+          companyId={company.id}
+        />
+      )}
       {tab === "tasks" && <TaskSummary companyId={companyId} />}
       {tab === "contacts" && <CompanyContacts companyId={company.id} />}
       {tab === "context" && (
@@ -307,21 +369,335 @@ export function CompanyDetailPage() {
           </div>
         </section>
       )}
-      {!(tab === "overview" || tab === "context" || tab === "contacts" || tab === "tasks") && (
-        <section className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-50 text-slate-500">
-            <CalendarDays size={20} />
-          </span>
-          <h2 className="mt-4 text-sm font-semibold text-slate-800">
-            {tabs.find((item) => item.id === tab)?.label} coming soon
-          </h2>
-          <p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">
-            This section will connect to company relationships and activity as those CRM features
-            are built.
-          </p>
-        </section>
-      )}
     </div>
+  );
+}
+
+function CompanyDeals({ companyId }: { companyId: string }) {
+  const dealsQuery = useQuery({
+    queryKey: ["deals", { company_id: companyId }],
+    queryFn: ({ signal }) => fetchDeals({ company_id: companyId, limit: 100 }, signal),
+  });
+  const items = dealsQuery.data?.items ?? [];
+  const openDeals = items.filter((d) => !d.stage.is_won && !d.stage.is_lost);
+  const wonDeals = items.filter((d) => d.stage.is_won);
+  const openValue = openDeals.reduce((sum, d) => sum + Number(d.amount ?? 0), 0);
+  const wonValue = wonDeals.reduce((sum, d) => sum + Number(d.amount ?? 0), 0);
+
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+            Total deals
+          </p>
+          <p className="mt-2 text-2xl font-semibold text-slate-800">{items.length}</p>
+          <p className="mt-1 text-xs text-slate-500">{openDeals.length} active in pipeline</p>
+        </div>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">
+            Open pipeline (USD)
+          </p>
+          <p className="mt-2 text-2xl font-semibold text-slate-800">{usd.format(openValue)}</p>
+          <p className="mt-1 text-xs text-slate-500">Current active opportunities</p>
+        </div>
+        <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700">
+            Closed won (USD)
+          </p>
+          <p className="mt-2 text-2xl font-semibold text-emerald-900">{usd.format(wonValue)}</p>
+          <p className="mt-1 text-xs text-emerald-700">{wonDeals.length} won deal(s)</p>
+        </div>
+      </div>
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-800">Company deals & stage status</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Live status synced with the Deals list and Kanban pipeline board.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/pipeline"
+              className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Open pipeline board
+            </Link>
+            <Link
+              to={`/deals?company_id=${companyId}`}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#18342d] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#24483e]"
+            >
+              <Plus size={14} /> Add deal
+            </Link>
+          </div>
+        </div>
+        {dealsQuery.isPending ? (
+          <p className="p-8 text-center text-sm text-slate-500">Loading deals…</p>
+        ) : dealsQuery.isError ? (
+          <p role="alert" className="p-8 text-center text-sm text-rose-700">
+            {dealsQuery.error.message}
+          </p>
+        ) : items.length ? (
+          <div className="divide-y divide-slate-100">
+            {items.map((deal) => {
+              const stageBadge = deal.stage.is_won
+                ? "bg-emerald-100 text-emerald-900"
+                : deal.stage.is_lost
+                  ? "bg-rose-100 text-rose-800"
+                  : "bg-amber-50 text-amber-900";
+              return (
+                <Link
+                  key={deal.id}
+                  to={`/deals/${deal.id}`}
+                  className="flex flex-col justify-between gap-3 px-5 py-4 transition hover:bg-emerald-50/30 sm:flex-row sm:items-center"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-slate-800">{deal.name}</span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${stageBadge}`}
+                      >
+                        {deal.stage.name}
+                      </span>
+                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold capitalize text-slate-600">
+                        {deal.priority}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {deal.pipeline.name} · Owner: {deal.owner.name}
+                      {deal.primary_contact
+                        ? ` · Contact: ${deal.primary_contact.first_name} ${deal.primary_contact.last_name}`
+                        : ""}
+                      {deal.expected_close_date
+                        ? ` · Close: ${new Date(`${deal.expected_close_date}T00:00:00`).toLocaleDateString()}`
+                        : ""}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-sm font-semibold text-slate-800">
+                      {deal.amount == null ? "—" : usd.format(Number(deal.amount))}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-emerald-800">View deal →</p>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex min-h-48 flex-col items-center justify-center p-8 text-center">
+            <BriefcaseBusiness size={22} className="text-slate-400" />
+            <p className="mt-3 text-sm font-semibold text-slate-700">No deals for this company yet</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Create an opportunity to track it across the sales pipeline.
+            </p>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function CompanyFeedbackSection({
+  companyId,
+  currentUserId,
+  isLead,
+}: {
+  companyId: string;
+  currentUserId?: string;
+  isLead: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const [sentiment, setSentiment] = useState<CustomerFeedbackDraft["sentiment"]>("positive");
+  const [rating, setRating] = useState("5");
+  const [recordedAt, setRecordedAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const [summary, setSummary] = useState("");
+
+  const feedbackQuery = useQuery({
+    queryKey: ["company-feedback", companyId],
+    queryFn: ({ signal }) => fetchCompanyFeedback(companyId, signal),
+  });
+
+  const addMutation = useMutation({
+    mutationFn: () =>
+      createCompanyFeedback(companyId, {
+        sentiment,
+        rating: rating ? Number(rating) : null,
+        summary,
+        recorded_at: recordedAt,
+      }),
+    onSuccess: async () => {
+      setSummary("");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["company-feedback", companyId] }),
+        queryClient.invalidateQueries({ queryKey: ["timeline", "company", companyId] }),
+      ]);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (feedbackId: string) => deleteCompanyFeedback(companyId, feedbackId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["company-feedback", companyId] }),
+        queryClient.invalidateQueries({ queryKey: ["timeline", "company", companyId] }),
+      ]);
+    },
+  });
+
+  return (
+    <section className="grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          addMutation.mutate();
+        }}
+        className="h-fit rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6"
+      >
+        <div className="flex items-center gap-2">
+          <MessageSquareHeart size={16} className="text-emerald-700" />
+          <h2 className="text-sm font-semibold text-slate-800">Record customer feedback</h2>
+        </div>
+        <p className="mt-1.5 text-xs leading-5 text-slate-500">
+          Capture product feedback and satisfaction alongside the account&apos;s customer-since date.
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <label className="text-xs font-semibold text-slate-700">
+            Sentiment
+            <select
+              value={sentiment}
+              onChange={(e) => setSentiment(e.target.value as CustomerFeedbackDraft["sentiment"])}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs"
+            >
+              <option value="positive">Positive</option>
+              <option value="neutral">Neutral</option>
+              <option value="negative">Negative</option>
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-slate-700">
+            Rating (1–5)
+            <select
+              value={rating}
+              onChange={(e) => setRating(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs"
+            >
+              <option value="5">5 / 5</option>
+              <option value="4">4 / 5</option>
+              <option value="3">3 / 5</option>
+              <option value="2">2 / 5</option>
+              <option value="1">1 / 5</option>
+              <option value="">No score</option>
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-slate-700">
+            Date
+            <input
+              type="date"
+              required
+              value={recordedAt}
+              onChange={(e) => setRecordedAt(e.target.value)}
+              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs"
+            />
+          </label>
+        </div>
+        <textarea
+          required
+          rows={3}
+          maxLength={5000}
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
+          placeholder="What feedback did the customer share about onboarding, pricing, or product usage?"
+          className="mt-3 w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-700 outline-none focus:border-emerald-600"
+        />
+        <div className="mt-3 flex items-center justify-between">
+          {addMutation.isError ? (
+            <span role="alert" className="text-xs text-rose-700">
+              {addMutation.error.message}
+            </span>
+          ) : (
+            <span />
+          )}
+          <button
+            type="submit"
+            disabled={!summary.trim() || addMutation.isPending}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#18342d] px-3.5 text-xs font-semibold text-white disabled:opacity-50"
+          >
+            <Plus size={14} /> Save feedback
+          </button>
+        </div>
+      </form>
+
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6">
+        <h2 className="text-sm font-semibold text-slate-800">Customer feedback history</h2>
+        <p className="mt-1 text-xs text-slate-500">
+          Manually logged customer sentiment and product feedback.
+        </p>
+        {feedbackQuery.isPending ? (
+          <p className="mt-4 text-xs text-slate-500">Loading feedback…</p>
+        ) : feedbackQuery.isError ? (
+          <p role="alert" className="mt-4 text-xs text-rose-700">
+            {feedbackQuery.error.message}
+          </p>
+        ) : feedbackQuery.data.length ? (
+          <div className="mt-4 divide-y divide-slate-100">
+            {feedbackQuery.data.map((item) => {
+              const badge =
+                item.sentiment === "positive"
+                  ? "bg-emerald-50 text-emerald-800"
+                  : item.sentiment === "negative"
+                    ? "bg-rose-50 text-rose-700"
+                    : "bg-slate-100 text-slate-700";
+              const canDelete = isLead || item.author_id === currentUserId;
+              return (
+                <article key={item.id} className="py-3 first:pt-1 last:pb-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold capitalize ${badge}`}
+                      >
+                        {item.sentiment}
+                      </span>
+                      {item.rating != null && (
+                        <span className="text-xs font-semibold text-amber-600">
+                          {item.rating}/5 ★
+                        </span>
+                      )}
+                      <span className="text-xs text-slate-400">
+                        {new Date(`${item.recorded_at}T00:00:00`).toLocaleDateString()} ·{" "}
+                        {item.author.name}
+                      </span>
+                    </div>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        aria-label="Delete feedback"
+                        disabled={deleteMutation.isPending}
+                        onClick={() => {
+                          if (window.confirm("Delete this feedback entry?")) {
+                            deleteMutation.mutate(item.id);
+                          }
+                        }}
+                        className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
+                    {item.summary}
+                  </p>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="mt-4 rounded-xl bg-slate-50 px-4 py-5 text-xs text-slate-500">
+            No customer feedback recorded yet.
+          </p>
+        )}
+      </div>
+    </section>
   );
 }
 

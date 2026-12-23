@@ -7,11 +7,15 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
+from app.routers.activities import router as activities_router
 from app.routers.auth import router as auth_router
 from app.routers.companies import router as companies_router
 from app.routers.contacts import router as contacts_router
 from app.routers.deals import router as deals_router
+from app.routers.lead import router as lead_router
+from app.routers.notifications import router as notifications_router
 from app.routers.tasks import router as tasks_router
+from app.routers.timeline import router as timeline_router
 from app.routers.users import router as users_router
 from app.storage_health import check_storage_connection
 
@@ -31,6 +35,10 @@ app.include_router(contacts_router)
 app.include_router(deals_router)
 app.include_router(users_router)
 app.include_router(tasks_router)
+app.include_router(activities_router)
+app.include_router(timeline_router)
+app.include_router(notifications_router)
+app.include_router(lead_router)
 
 
 @app.get("/")

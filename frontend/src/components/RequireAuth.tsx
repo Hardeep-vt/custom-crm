@@ -1,9 +1,10 @@
-import { Navigate, Outlet, useLocation } from "react-router";
+import { Navigate, Outlet, useLocation, useNavigate } from "react-router";
 import { useAuth } from "../auth/AuthProvider";
 
 export function RequireAuth() {
-  const { user, isLoading, authError, retrySession } = useAuth();
+  const { user, isLoading, authError, logout } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
 
   if (isLoading) {
     return (
@@ -21,7 +22,13 @@ export function RequireAuth() {
           <p className="mt-2 text-sm leading-6 text-slate-500">{authError}</p>
           <button
             type="button"
-            onClick={retrySession}
+            onClick={() => {
+              logout();
+              navigate("/login", {
+                replace: true,
+                state: { from: location.pathname + location.search + location.hash },
+              });
+            }}
             className="mt-6 rounded-xl bg-[#18342d] px-5 py-3 text-sm font-semibold text-white hover:bg-[#24483e]"
           >
             Try again

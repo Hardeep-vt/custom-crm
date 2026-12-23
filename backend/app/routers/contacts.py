@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
@@ -17,6 +17,7 @@ from app.schemas import (
     ContactNoteRead,
     ContactNoteUpdate,
     ContactRead,
+    ContactSnoozeRequest,
     ContactUpdate,
 )
 from app.security import current_user
@@ -190,6 +191,25 @@ def move_contact(
     if payload.new_company_id == contact.company_id:
         raise HTTPException(status_code=422, detail="Choose a different company")
     move_affiliation(db, contact, payload.new_company_id)
+    db.commit()
+    db.refresh(contact)
+    return ContactRead.model_validate(contact)
+
+
+@router.post("/{contact_id}/snooze-followup", response_model=ContactRead)
+def snooze_contact_followup(
+    contact_id: UUID,
+    payload: ContactSnoozeRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+) -> ContactRead:
+    """Snooze (or clear when days=0) the 10-day email follow-up reminder for a contact."""
+    contact = get_active_contact(db, contact_id)
+    if not can_edit(user, contact):
+        raise HTTPException(status_code=403, detail="You cannot snooze reminders for this contact")
+    contact.followup_snoozed_until = (
+        datetime.now(UTC) + timedelta(days=payload.days) if payload.days > 0 else None
+    )
     db.commit()
     db.refresh(contact)
     return ContactRead.model_validate(contact)

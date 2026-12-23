@@ -51,6 +51,8 @@ export interface DealFilters {
   pipeline_id?: string;
   stage_id?: string;
   owner_id?: string;
+  company_id?: string;
+  contact_id?: string;
   offset?: number;
   limit?: number;
 }

@@ -6,6 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { apiFetch } from "../api/client";
 import { fetchCompanies } from "../api/companies";
 import { fetchContacts } from "../api/contacts";
+import { fetchDeals } from "../api/deals";
 import { useAuth } from "../auth/AuthProvider";
 
 export interface Task {
@@ -20,6 +21,7 @@ export interface Task {
   source: string;
   company_id: string | null;
   contact_id: string | null;
+  deal_id?: string | null;
 }
 
 export async function request<T>(path: string, method = "GET", body?: unknown): Promise<T> {
@@ -48,6 +50,7 @@ export function TasksPage() {
   const [searchParams] = useSearchParams();
   const paramCompanyId = searchParams.get("company_id") || "";
   const paramContactId = searchParams.get("contact_id") || "";
+  const paramDealId = searchParams.get("deal_id") || "";
 
   const tasks = useQuery({
     queryKey: ["tasks"],
@@ -62,6 +65,10 @@ export function TasksPage() {
     queryKey: ["task-contacts"],
     queryFn: () => fetchContacts({ limit: 100 }),
   });
+  const deals = useQuery({
+    queryKey: ["task-deals"],
+    queryFn: () => fetchDeals({ limit: 100 }),
+  });
   const users = useQuery({
     queryKey: ["users"],
     queryFn: () => request<{ id: string; name: string }[]>("/api/users"),
@@ -73,6 +80,7 @@ export function TasksPage() {
   const [assignee, setAssignee] = useState(user?.id || "");
   const [company, setCompany] = useState(paramCompanyId);
   const [contact, setContact] = useState(paramContactId);
+  const [deal, setDeal] = useState(paramDealId);
   const [filter, setFilter] = useState("all");
   const [editing, setEditing] = useState<Task | null>(null);
 
@@ -84,9 +92,17 @@ export function TasksPage() {
     if (!editing && paramContactId) {
       setContact(paramContactId);
     }
-  }, [paramCompanyId, paramContactId, editing]);
+    if (!editing && paramDealId) {
+      setDeal(paramDealId);
+    }
+  }, [paramCompanyId, paramContactId, paramDealId, editing]);
 
-  const invalidateTasks = () => client.invalidateQueries({ queryKey: ["tasks"] });
+  const invalidateTasks = async () => {
+    await Promise.all([
+      client.invalidateQueries({ queryKey: ["tasks"] }),
+      client.invalidateQueries({ queryKey: ["timeline"] }),
+    ]);
+  };
 
   const mutation = useMutation({
     mutationFn: (value: Partial<Task>) =>
@@ -166,6 +182,7 @@ export function TasksPage() {
             assignee_id: assignee || user?.id || undefined,
             company_id: company || null,
             contact_id: contact || null,
+            deal_id: deal || null,
           });
         }}
       >
@@ -233,6 +250,17 @@ export function TasksPage() {
             {contacts.data?.items.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.first_name} {c.last_name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1 text-xs font-semibold text-slate-700">
+          Deal
+          <select className={input} value={deal} onChange={(e) => setDeal(e.target.value)}>
+            <option value="">None</option>
+            {deals.data?.items.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name} ({d.stage.name})
               </option>
             ))}
           </select>
@@ -307,6 +335,7 @@ export function TasksPage() {
               groupItems.map((t) => {
                 const companyObj = companies.data?.items.find((c) => c.id === t.company_id);
                 const contactObj = contacts.data?.items.find((c) => c.id === t.contact_id);
+                const dealObj = deals.data?.items.find((d) => d.id === t.deal_id);
                 return (
                   <article
                     key={t.id}
@@ -345,6 +374,17 @@ export function TasksPage() {
                             </Link>
                           </>
                         )}
+                        {dealObj && (
+                          <>
+                            {" · "}
+                            <Link
+                              to={`/deals/${dealObj.id}`}
+                              className="text-emerald-800 hover:underline"
+                            >
+                              {dealObj.name}
+                            </Link>
+                          </>
+                        )}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -360,6 +400,7 @@ export function TasksPage() {
                           setAssignee(t.assignee_id);
                           setCompany(t.company_id || "");
                           setContact(t.contact_id || "");
+                          setDeal(t.deal_id || "");
                           window.scrollTo({ top: 0, behavior: "smooth" });
                         }}
                         className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"

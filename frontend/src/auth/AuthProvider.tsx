@@ -81,11 +81,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [logout, refreshSession]);
 
   const login = useCallback(async (email: string, password: string) => {
-    const response = await apiFetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
+    let response: Response;
+    try {
+      response = await apiFetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+    } catch {
+      throw new Error("Could not connect to the sign-in server. Check that the backend is running and try again.");
+    }
+    if (response.status >= 500) {
+      throw new Error("The sign-in server is temporarily unavailable. Please try again shortly.");
+    }
     const body = (await response.json().catch(() => null)) as
       | (LoginResponse & { detail?: unknown })
       | null;

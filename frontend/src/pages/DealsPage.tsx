@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BriefcaseBusiness, Plus, Search, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { fetchCompanies } from "../api/companies";
 import { archiveDeal, fetchDeals, fetchPipelines, saveDeal } from "../api/deals";
@@ -28,17 +28,21 @@ export function DealsPage() {
   const queryClient = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const paramCompanyId = searchParams.get("company_id") ?? "";
+  const paramContactId = searchParams.get("contact_id") ?? "";
   const initialDeal = (location.state as { editDeal?: Deal } | null)?.editDeal ?? null;
+  const hasPrefill = Boolean(!initialDeal && (paramCompanyId || paramContactId));
   const [search, setSearch] = useState("");
   const [pipelineFilter, setPipelineFilter] = useState("");
   const [stageFilter, setStageFilter] = useState("");
   const [editing, setEditing] = useState<Deal | null>(initialDeal);
-  const [formOpen, setFormOpen] = useState(initialDeal !== null);
+  const [formOpen, setFormOpen] = useState(initialDeal !== null || hasPrefill);
   const [name, setName] = useState(initialDeal?.name ?? "");
   const [pipelineId, setPipelineId] = useState(initialDeal?.pipeline_id ?? "");
   const [stageId, setStageId] = useState(initialDeal?.stage_id ?? "");
-  const [companyId, setCompanyId] = useState(initialDeal?.company_id ?? "");
-  const [contactId, setContactId] = useState(initialDeal?.primary_contact_id ?? "");
+  const [companyId, setCompanyId] = useState(initialDeal?.company_id ?? paramCompanyId);
+  const [contactId, setContactId] = useState(initialDeal?.primary_contact_id ?? paramContactId);
   const [ownerId, setOwnerId] = useState(initialDeal?.owner_id ?? user?.id ?? "");
   const [amount, setAmount] = useState(initialDeal?.amount == null ? "" : String(initialDeal.amount));
   const [expectedCloseDate, setExpectedCloseDate] = useState(initialDeal?.expected_close_date ?? "");
@@ -92,12 +96,23 @@ export function DealsPage() {
       setEditing(null);
       setFormOpen(false);
       resetForm();
-      await queryClient.invalidateQueries({ queryKey: ["deals"] });
+      if (paramCompanyId || paramContactId) {
+        setSearchParams({}, { replace: true });
+      }
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["deals"] }),
+        queryClient.invalidateQueries({ queryKey: ["timeline"] }),
+      ]);
     },
   });
   const archiveMutation = useMutation({
     mutationFn: archiveDeal,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["deals"] }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["deals"] }),
+        queryClient.invalidateQueries({ queryKey: ["timeline"] }),
+      ]);
+    },
   });
 
   function resetForm() {

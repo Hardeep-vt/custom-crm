@@ -20,33 +20,40 @@ import { Link } from "react-router";
 import { fetchHealth } from "../api/client";
 import { fetchCompanies } from "../api/companies";
 import { fetchContacts } from "../api/contacts";
+import { fetchDeals } from "../api/deals";
 import { useAuth } from "../auth/AuthProvider";
 import { request, type Task } from "./TasksPage";
+
+const usd = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
 
 const workspaceModules = [
   {
     label: "Companies",
-    description: "Organize the accounts you work with and share account notes",
+    description: "Organize accounts, deals, feedback, and interactive activity timelines",
     Icon: Building2,
     to: "/companies",
   },
   {
     label: "Contacts",
-    description: "Keep people, notes, and company history connected",
+    description: "Keep people, notes, response patterns, and company history connected",
     Icon: UsersRound,
     to: "/contacts",
+  },
+  {
+    label: "Deals & pipeline",
+    description: "Track deal value, stage changes, and drag-and-drop pipeline progress",
+    Icon: BriefcaseBusiness,
+    to: "/pipeline",
   },
   {
     label: "Tasks & meeting reminders",
     description: "Schedule follow-ups and meetings with 24-hour reminders",
     Icon: ListChecks,
     to: "/tasks",
-  },
-  {
-    label: "Deals & pipeline (Coming soon)",
-    description: "Opportunity tracking and stage pipeline will arrive here soon",
-    Icon: Activity,
-    to: "/deals",
   },
 ];
 
@@ -65,6 +72,10 @@ export function DashboardPage() {
     queryKey: ["dashboard-contacts-count"],
     queryFn: ({ signal }) => fetchContacts({ limit: 1 }, signal),
   });
+  const dealsQuery = useQuery({
+    queryKey: ["dashboard-deals"],
+    queryFn: ({ signal }) => fetchDeals({ limit: 100 }, signal),
+  });
   const tasksQuery = useQuery({
     queryKey: ["tasks"],
     queryFn: () => request<Task[]>("/api/tasks"),
@@ -76,6 +87,10 @@ export function DashboardPage() {
     (t) => t.status === "open" && t.assignee_id === user?.id,
   );
   const myOverdueTasks = myOpenTasks.filter((t) => new Date(t.due_at).getTime() < nowMs);
+  const openDeals = (dealsQuery.data?.items ?? []).filter(
+    (d) => !d.stage.is_won && !d.stage.is_lost,
+  );
+  const openPipelineValue = openDeals.reduce((sum, d) => sum + Number(d.amount ?? 0), 0);
 
   const metrics = [
     {
@@ -102,9 +117,11 @@ export function DashboardPage() {
       to: "/tasks",
     },
     {
-      label: "Deals",
-      value: "Coming soon",
-      note: "Opportunities pipeline",
+      label: "Active deals",
+      value: dealsQuery.data ? String(openDeals.length) : "—",
+      note: dealsQuery.data
+        ? `${usd.format(openPipelineValue)} open pipeline`
+        : "Opportunities pipeline",
       Icon: BriefcaseBusiness,
       to: "/deals",
     },
@@ -165,6 +182,14 @@ export function DashboardPage() {
               >
                 Schedule meeting / task <ArrowRight size={14} />
               </Link>
+              {user?.role === "lead" && (
+                <Link
+                  to="/lead-overview"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#b8ed79]/40 bg-white/10 px-4 py-2.5 text-xs font-semibold text-[#b8ed79] transition hover:bg-white/20"
+                >
+                  Sales lead overview <ArrowRight size={14} />
+                </Link>
+              )}
             </div>
           </div>
           <div className="hero-decoration absolute bottom-7 right-8 hidden h-[116px] w-[116px] items-center justify-center rounded-[30px] border border-white/[0.12] bg-white/[0.04] lg:flex">
@@ -266,8 +291,8 @@ export function DashboardPage() {
             <h2 className="text-sm font-semibold tracking-tight text-slate-800">Getting started</h2>
           </div>
           <p className="mt-4 text-[13px] leading-6 text-slate-500">
-            Manage companies, contacts, contact notes, and meeting/task reminders today. Deals and
-            pipeline stages will connect here once the deals module is added.
+            Manage companies, contacts, deals, pipeline stages, interactive timelines, and
+            meeting/task reminders from one connected workspace.
           </p>
           <div className="mt-5 flex items-center gap-2 rounded-xl bg-slate-50 px-3.5 py-3 text-[11px] leading-5 text-slate-500">
             <Check className="shrink-0 text-emerald-600" size={15} />

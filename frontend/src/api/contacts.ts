@@ -11,6 +11,7 @@ export interface Contact {
   owner_id: string;
   company_id: string | null;
   company: { id: string; name: string } | null;
+  followup_snoozed_until?: string | null;
   warnings: string[];
   created_at: string;
   updated_at: string;

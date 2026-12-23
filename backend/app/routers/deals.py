@@ -6,17 +6,33 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Company, Contact, Deal, DealStageHistory, Pipeline, PipelineStage, User
-from app.permissions import can_edit
+from app.models import (
+    Company,
+    Contact,
+    Deal,
+    DealComment,
+    DealStageHistory,
+    Pipeline,
+    PipelineStage,
+    Task,
+    User,
+)
+from app.permissions import can_edit, can_manage_note
 from app.schemas import (
+    DealCommentCreate,
+    DealCommentRead,
+    DealCommentUpdate,
     DealCreate,
     DealListRead,
     DealRead,
+    DealReassignRequest,
+    DealReassignResult,
     DealStageHistoryRead,
     DealUpdate,
     PipelineRead,
 )
-from app.security import current_user
+from app.security import current_user, require_lead
+from app.services.notifications import create_notification_if_new, notify_presentation_team
 
 router = APIRouter(tags=["deals"])
 
@@ -89,6 +105,8 @@ def list_deals(
     pipeline_id: UUID | None = None,
     stage_id: UUID | None = None,
     owner_id: UUID | None = None,
+    company_id: UUID | None = None,
+    contact_id: UUID | None = None,
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=100),
     db: Session = Depends(get_db),
@@ -104,6 +122,10 @@ def list_deals(
         filters.append(Deal.stage_id == stage_id)
     if owner_id:
         filters.append(Deal.owner_id == owner_id)
+    if company_id:
+        filters.append(Deal.company_id == company_id)
+    if contact_id:
+        filters.append(Deal.primary_contact_id == contact_id)
 
     query = select(Deal).join(Company, Deal.company_id == Company.id).where(*filters)
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
@@ -127,7 +149,7 @@ def create_deal(
     pipeline = db.get(Pipeline, payload.pipeline_id)
     if pipeline is None:
         raise HTTPException(status_code=422, detail="Pipeline not found")
-    validate_stage(db, payload.pipeline_id, payload.stage_id)
+    stage = validate_stage(db, payload.pipeline_id, payload.stage_id)
     owner_id = payload.owner_id or user.id
     if owner_id != user.id and user.role != "lead":
         raise HTTPException(status_code=403, detail="Only a lead may assign another deal owner")
@@ -135,8 +157,16 @@ def create_deal(
     validate_primary_contact(db, payload.primary_contact_id, payload.company_id)
 
     values = payload.model_dump(exclude={"owner_id"})
-    deal = Deal(**values, owner_id=owner_id)
+    deal = Deal(
+        **values,
+        owner_id=owner_id,
+        initial_stage_id=payload.stage_id,
+        initial_owner_id=owner_id,
+    )
     db.add(deal)
+    db.flush()
+    db.refresh(deal)
+    notify_presentation_team(db, deal=deal, stage=stage, actor=user)
     db.commit()
     db.refresh(deal)
     return deal
@@ -176,7 +206,7 @@ def update_deal(
     next_stage_id = values.get("stage_id", deal.stage_id)
     if "pipeline_id" in values and db.get(Pipeline, next_pipeline_id) is None:
         raise HTTPException(status_code=422, detail="Pipeline not found")
-    validate_stage(db, next_pipeline_id, next_stage_id)
+    target_stage = validate_stage(db, next_pipeline_id, next_stage_id)
     next_company_id = values.get("company_id", deal.company_id)
     if "company_id" in values:
         active_company(db, next_company_id)
@@ -204,6 +234,7 @@ def update_deal(
                 changed_by_id=user.id,
             )
         )
+        notify_presentation_team(db, deal=deal, stage=target_stage, actor=user)
     db.commit()
     db.refresh(deal)
     return deal
@@ -222,7 +253,7 @@ def move_deal_stage(
     stage_id = payload.get("stage_id")
     if stage_id is None:
         raise HTTPException(status_code=422, detail="stage_id is required")
-    validate_stage(db, deal.pipeline_id, stage_id)
+    target_stage = validate_stage(db, deal.pipeline_id, stage_id)
     if stage_id != deal.stage_id:
         previous_stage_id = deal.stage_id
         deal.stage_id = stage_id
@@ -234,6 +265,7 @@ def move_deal_stage(
                 changed_by_id=user.id,
             )
         )
+        notify_presentation_team(db, deal=deal, stage=target_stage, actor=user)
         db.commit()
         db.refresh(deal)
     return deal
@@ -268,5 +300,152 @@ def archive_deal(
     if not can_edit(user, deal):
         raise HTTPException(status_code=403, detail="You cannot archive this deal")
     deal.archived_at = datetime.now(UTC)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/api/deals/{deal_id}/reassign", response_model=DealReassignResult)
+def reassign_deal(
+    deal_id: UUID,
+    payload: DealReassignRequest,
+    db: Session = Depends(get_db),
+    lead: User = Depends(require_lead),
+) -> DealReassignResult:
+    """Reassign a deal to a new owner (lead only) and optionally move its open tasks."""
+    deal = active_deal(db, deal_id)
+    new_owner = active_owner(db, payload.new_owner_id)
+    deal.owner_id = new_owner.id
+
+    moved_tasks_count = 0
+    if payload.move_open_tasks:
+        open_tasks = list(
+            db.scalars(
+                select(Task).where(Task.deal_id == deal.id, Task.status == "open")
+            )
+        )
+        for task in open_tasks:
+            if task.assignee_id != new_owner.id:
+                task.assignee_id = new_owner.id
+                moved_tasks_count += 1
+
+    if new_owner.id != lead.id:
+        create_notification_if_new(
+            db,
+            user_id=new_owner.id,
+            kind="reassignment",
+            title=f"Deal assigned to you: {deal.name}",
+            body=f"{lead.name} reassigned {deal.name} ({deal.company.name}) to you.",
+            link_url=f"/deals/{deal.id}",
+            company_id=deal.company_id,
+            deal_id=deal.id,
+        )
+
+    db.commit()
+    db.refresh(deal)
+    return DealReassignResult(
+        deal=DealRead.model_validate(deal),
+        moved_tasks_count=moved_tasks_count,
+    )
+
+
+@router.get("/api/deals/{deal_id}/comments", response_model=list[DealCommentRead])
+def list_deal_comments(
+    deal_id: UUID,
+    db: Session = Depends(get_db),
+    _user: User = Depends(current_user),
+) -> list[DealComment]:
+    active_deal(db, deal_id)
+    return list(
+        db.scalars(
+            select(DealComment)
+            .where(DealComment.deal_id == deal_id)
+            .order_by(DealComment.created_at.asc(), DealComment.id.asc())
+        )
+    )
+
+
+@router.post(
+    "/api/deals/{deal_id}/comments",
+    response_model=DealCommentRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_deal_comment(
+    deal_id: UUID,
+    payload: DealCommentCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+) -> DealComment:
+    deal = active_deal(db, deal_id)
+    comment = DealComment(deal_id=deal.id, author_id=user.id, body=payload.body)
+    db.add(comment)
+    if deal.owner_id != user.id:
+        create_notification_if_new(
+            db,
+            user_id=deal.owner_id,
+            kind="deal_comment",
+            title=f"New comment on {deal.name}",
+            body=f"{user.name}: {payload.body[:140]}",
+            link_url=f"/deals/{deal.id}",
+            company_id=deal.company_id,
+            deal_id=deal.id,
+        )
+    db.commit()
+    db.refresh(comment)
+    return comment
+
+
+@router.patch("/api/deals/{deal_id}/comments/{comment_id}", response_model=DealCommentRead)
+def update_deal_comment(
+    deal_id: UUID,
+    comment_id: UUID,
+    payload: DealCommentUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+) -> DealComment:
+    active_deal(db, deal_id)
+    comment = db.scalar(
+        select(DealComment).where(
+            DealComment.id == comment_id,
+            DealComment.deal_id == deal_id,
+        )
+    )
+    if comment is None:
+        raise HTTPException(status_code=404, detail="Deal comment not found")
+    if not can_manage_note(user, comment):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the author or a lead may edit this comment",
+        )
+    comment.body = payload.body
+    db.commit()
+    db.refresh(comment)
+    return comment
+
+
+@router.delete(
+    "/api/deals/{deal_id}/comments/{comment_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_deal_comment(
+    deal_id: UUID,
+    comment_id: UUID,
+    db: Session = Depends(get_db),
+    user: User = Depends(current_user),
+) -> Response:
+    active_deal(db, deal_id)
+    comment = db.scalar(
+        select(DealComment).where(
+            DealComment.id == comment_id,
+            DealComment.deal_id == deal_id,
+        )
+    )
+    if comment is None:
+        raise HTTPException(status_code=404, detail="Deal comment not found")
+    if not can_manage_note(user, comment):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the author or a lead may delete this comment",
+        )
+    db.delete(comment)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

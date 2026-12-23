@@ -8,9 +8,11 @@ import { request, type Task } from "../pages/TasksPage";
 export function TaskSummary({
   companyId,
   contactId,
+  dealId,
 }: {
   companyId?: string;
   contactId?: string;
+  dealId?: string;
 }) {
   const tasks = useQuery({
     queryKey: ["tasks"],
@@ -20,9 +22,13 @@ export function TaskSummary({
   const params = new URLSearchParams();
   if (companyId) params.set("company_id", companyId);
   if (contactId) params.set("contact_id", contactId);
+  if (dealId) params.set("deal_id", dealId);
 
   const filtered = tasks.data?.filter(
-    (t) => (!companyId || t.company_id === companyId) && (!contactId || t.contact_id === contactId),
+    (t) =>
+      (!companyId || t.company_id === companyId) &&
+      (!contactId || t.contact_id === contactId) &&
+      (!dealId || t.deal_id === dealId),
   );
 
   return (

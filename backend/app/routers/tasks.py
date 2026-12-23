@@ -8,8 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Company, Contact, Task, User
+from app.models import Company, Contact, Deal, Task, User
 from app.security import current_user
+from app.services.notifications import create_notification_if_new
 
 router = APIRouter(prefix="/api", tags=["tasks"])
 
@@ -22,6 +23,7 @@ class TaskInput(BaseModel):
     assignee_id: UUID | None = None
     company_id: UUID | None = None
     contact_id: UUID | None = None
+    deal_id: UUID | None = None
 
 
 class TaskRead(TaskInput):
@@ -43,6 +45,9 @@ def active(db: Session, model, record_id: UUID):
 
 @router.get("/tasks", response_model=list[TaskRead])
 def list_tasks(
+    company_id: UUID | None = None,
+    contact_id: UUID | None = None,
+    deal_id: UUID | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(current_user),
 ) -> list[Task]:
@@ -50,6 +55,12 @@ def list_tasks(
     query = select(Task).order_by(Task.due_at)
     if user.role != "lead":
         query = query.where(Task.assignee_id == user.id)
+    if company_id is not None:
+        query = query.where(Task.company_id == company_id)
+    if contact_id is not None:
+        query = query.where(Task.contact_id == contact_id)
+    if deal_id is not None:
+        query = query.where(Task.deal_id == deal_id)
     return list(db.scalars(query))
 
 
@@ -65,6 +76,7 @@ def save_task(payload: TaskInput, db: Session, user: User, task: Task | None = N
     for model, value in (
         (Company, payload.company_id),
         (Contact, payload.contact_id),
+        (Deal, payload.deal_id),
     ):
         if value:
             active(db, model, value)
@@ -75,6 +87,7 @@ def save_task(payload: TaskInput, db: Session, user: User, task: Task | None = N
         if payload.status == "done"
         else None
     )
+    previous_assignee = task.assignee_id if task else None
     if task is None:
         task = Task(
             **values,
@@ -82,9 +95,24 @@ def save_task(payload: TaskInput, db: Session, user: User, task: Task | None = N
             source="lead-assigned" if assignee != user.id else "manual",
         )
         db.add(task)
+        db.flush()
     else:
         for key, value in values.items():
             setattr(task, key, value)
+    if assignee != user.id and assignee != previous_assignee:
+        due_label = task.due_at.strftime("%b %d, %Y %H:%M UTC")
+        create_notification_if_new(
+            db,
+            user_id=assignee,
+            kind="task_assigned",
+            title=f"New task assigned: {task.title}",
+            body=f"{user.name} assigned you a task due {due_label}.",
+            link_url="/tasks",
+            company_id=task.company_id,
+            contact_id=task.contact_id,
+            deal_id=task.deal_id,
+            task_id=task.id,
+        )
     db.commit()
     db.refresh(task)
     return task

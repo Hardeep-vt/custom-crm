@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     database_url: str
     database_url_unpooled: str | None = None
     secret_key: str = "development-only-change-me-please-rotate"
+    cron_secret: str | None = None
     cors_origins: list[str] = ["http://localhost:5173"]
     storage_bucket: str = "uploads"
     aws_access_key_id: str | None = None
