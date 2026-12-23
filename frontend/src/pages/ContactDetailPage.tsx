@@ -1,12 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CalendarDays, ContactRound, ExternalLink, Pencil, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  BriefcaseBusiness,
+  Clock,
+  ContactRound,
+  ExternalLink,
+  Mail,
+  Pencil,
+  Search,
+} from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router";
 
+import { fetchContactResponsePatterns } from "../api/activities";
 import { fetchCompanies } from "../api/companies";
-import { fetchContact, fetchContactHistory, moveContact } from "../api/contacts";
+import { fetchContact, fetchContactHistory, moveContact, type Contact } from "../api/contacts";
+import { fetchDeals } from "../api/deals";
+import { snoozeContactFollowup } from "../api/notifications";
 import { useAuth } from "../auth/AuthProvider";
 import { TaskSummary } from "../components/TaskSummary";
+import { VisualTimeline } from "../components/VisualTimeline";
 import { ContactNotes } from "./ContactNotes";
 
 type Tab = "overview" | "notes" | "timeline" | "tasks";
@@ -238,6 +251,15 @@ export function ContactDetailPage() {
         ))}
       </nav>
       {tab === "notes" && <ContactNotes contactId={contactId} />}
+      {tab === "timeline" && (
+        <VisualTimeline
+          scope="contact"
+          scopeId={contact.id}
+          entityName={`${contact.first_name} ${contact.last_name}`}
+          companyId={contact.company_id ?? undefined}
+          contactId={contact.id}
+        />
+      )}
       {tab === "tasks" && (
         <TaskSummary companyId={contact.company_id ?? undefined} contactId={contactId} />
       )}
@@ -263,6 +285,8 @@ export function ContactDetailPage() {
               <Info label="Phone" value={contact.phone} />
             </dl>
           </section>
+          <ContactResponsePatternsCard contact={contact} canEdit={canEdit} />
+          <ContactDealsCard contactId={contact.id} companyId={contact.company_id} />
           <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-7">
             <h2 className="text-sm font-semibold text-slate-800">Employment history</h2>
             {historyQuery.isPending ? (
@@ -296,18 +320,170 @@ export function ContactDetailPage() {
             )}
           </section>
         </div>
-      ) : tab === "notes" || tab === "tasks" ? null : (
-        <section className="flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 text-center">
-          <CalendarDays size={22} className="text-slate-500" />
-          <h2 className="mt-4 text-sm font-semibold text-slate-800">
-            {tabs.find((item) => item.id === tab)?.label} coming soon
-          </h2>
-          <p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">
-            Contact activity timeline will appear here as those features are built.
-          </p>
-        </section>
-      )}
+      ) : null}
     </div>
+  );
+}
+
+function ContactResponsePatternsCard({
+  contact,
+  canEdit,
+}: {
+  contact: Contact;
+  canEdit: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const [nowMs] = useState(() => Date.now());
+  const query = useQuery({
+    queryKey: ["response-patterns", contact.id],
+    queryFn: ({ signal }) => fetchContactResponsePatterns(contact.id, signal),
+  });
+  const snoozeMutation = useMutation({
+    mutationFn: (days: number) => snoozeContactFollowup(contact.id, days),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["contact", contact.id] }),
+  });
+  const data = query.data;
+  const isSnoozed =
+    Boolean(contact.followup_snoozed_until) &&
+    new Date(contact.followup_snoozed_until!).getTime() > nowMs;
+
+  return (
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Mail size={16} className="text-emerald-700" />
+          <h2 className="text-sm font-semibold text-slate-800">Response patterns</h2>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {data && (
+            <span
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                data.status_label.includes("overdue")
+                  ? "bg-rose-50 text-rose-700"
+                  : data.status_label === "Responsive"
+                    ? "bg-emerald-50 text-emerald-800"
+                    : "bg-slate-100 text-slate-700"
+              }`}
+            >
+              {data.status_label}
+            </span>
+          )}
+          {canEdit && (
+            <button
+              type="button"
+              disabled={snoozeMutation.isPending}
+              onClick={() => snoozeMutation.mutate(isSnoozed ? 0 : 7)}
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              <Clock size={12} />
+              {isSnoozed
+                ? `Snoozed until ${new Date(contact.followup_snoozed_until!).toLocaleDateString()} (Clear)`
+                : "Snooze 10d reminder (7d)"}
+            </button>
+          )}
+        </div>
+      </div>
+      {query.isPending ? (
+        <p className="mt-3 text-xs text-slate-500">Analyzing activity history…</p>
+      ) : query.isError || !data ? (
+        <p className="mt-3 text-xs text-slate-500">Could not load response pattern summary.</p>
+      ) : (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl bg-slate-50 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Emails (Out / In)
+            </p>
+            <p className="mt-1 text-base font-semibold text-slate-800">
+              {data.emails_sent} / {data.emails_received}
+            </p>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Calls & Meetings
+            </p>
+            <p className="mt-1 text-base font-semibold text-slate-800">
+              {data.calls_count} calls · {data.meetings_count} meetings
+            </p>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Avg reply time
+            </p>
+            <p className="mt-1 text-base font-semibold text-slate-800">
+              {data.avg_response_hours != null ? `${data.avg_response_hours} hrs` : "—"}
+            </p>
+          </div>
+          <div className="rounded-xl bg-slate-50 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Preferred channel
+            </p>
+            <p className="mt-1 text-base font-semibold capitalize text-slate-800">
+              {data.preferred_channel ?? "—"}
+            </p>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ContactDealsCard({
+  contactId,
+  companyId,
+}: {
+  contactId: string;
+  companyId: string | null;
+}) {
+  const dealsQuery = useQuery({
+    queryKey: ["deals", { contact_id: contactId }],
+    queryFn: ({ signal }) => fetchDeals({ contact_id: contactId, limit: 100 }, signal),
+  });
+  const items = dealsQuery.data?.items ?? [];
+  const params = new URLSearchParams({ contact_id: contactId });
+  if (companyId) params.set("company_id", companyId);
+
+  return (
+    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <BriefcaseBusiness size={16} className="text-emerald-700" />
+          <h2 className="text-sm font-semibold text-slate-800">
+            Deals ({items.length})
+          </h2>
+        </div>
+        <Link
+          to={`/deals?${params}`}
+          className="text-xs font-semibold text-emerald-800 hover:underline"
+        >
+          + New deal with contact
+        </Link>
+      </div>
+      {dealsQuery.isPending ? (
+        <p className="mt-3 text-xs text-slate-500">Loading deals…</p>
+      ) : items.length ? (
+        <div className="mt-3 divide-y divide-slate-100">
+          {items.map((deal) => (
+            <Link
+              key={deal.id}
+              to={`/deals/${deal.id}`}
+              className="flex items-center justify-between gap-3 py-3 hover:bg-emerald-50/30"
+            >
+              <div>
+                <p className="text-sm font-semibold text-slate-800">{deal.name}</p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {deal.pipeline.name} · {deal.stage.name}
+                </p>
+              </div>
+              <span className="text-xs font-semibold text-emerald-800">View →</span>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-3 text-xs text-slate-500">
+          No deals linked to this contact as primary contact yet.
+        </p>
+      )}
+    </section>
   );
 }
 

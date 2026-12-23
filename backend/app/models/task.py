@@ -27,3 +27,4 @@ class Task(UUIDTimestampMixin, Base):
     source: Mapped[str] = mapped_column(String(32), nullable=False, default="manual")
     company_id: Mapped[UUID | None] = mapped_column(ForeignKey("companies.id"))
     contact_id: Mapped[UUID | None] = mapped_column(ForeignKey("contacts.id"))
+    deal_id: Mapped[UUID | None] = mapped_column(ForeignKey("deals.id", ondelete="SET NULL"))

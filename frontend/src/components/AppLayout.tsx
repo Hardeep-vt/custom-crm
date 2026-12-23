@@ -10,12 +10,14 @@ import {
   LogOut,
   PanelsTopLeft,
   Search,
+  ShieldCheck,
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { useAuth } from "../auth/AuthProvider";
 import { request, type Task } from "../pages/TasksPage";
+import { NotificationBell } from "./NotificationBell";
 import { ReminderBanner } from "./TaskSummary";
 
 const navigation = [
@@ -30,9 +32,13 @@ const navigation = [
 export function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const currentPage =
-    navigation.find((item) => location.pathname.startsWith(item.to))?.label ?? "Dashboard";
   const { user, logout } = useAuth();
+  const navItems =
+    user?.role === "lead"
+      ? [...navigation, { to: "/lead-overview", label: "Lead overview", Icon: ShieldCheck }]
+      : navigation;
+  const currentPage =
+    navItems.find((item) => location.pathname.startsWith(item.to))?.label ?? "Dashboard";
   const [quickSearch, setQuickSearch] = useState("");
 
   const tasksQuery = useQuery({
@@ -70,7 +76,7 @@ export function AppLayout() {
             Workspace
           </p>
           <nav aria-label="Main navigation" className="flex gap-1 overflow-x-auto lg:flex-col">
-            {navigation.map(({ to, label, Icon }) => (
+            {navItems.map(({ to, label, Icon }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -149,6 +155,7 @@ export function AppLayout() {
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               Sales workspace
             </div>
+            <NotificationBell />
             <CircleHelp
               className="hidden text-slate-400 sm:block"
               size={18}

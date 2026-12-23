@@ -47,6 +47,10 @@ class Deal(UUIDTimestampMixin, Base):
         ForeignKey("pipeline_stages.id", ondelete="RESTRICT"),
         nullable=False,
     )
+    initial_stage_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("pipeline_stages.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
     company_id: Mapped[UUID] = mapped_column(
         ForeignKey("companies.id", ondelete="RESTRICT"),
         nullable=False,
@@ -54,6 +58,10 @@ class Deal(UUIDTimestampMixin, Base):
     owner_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="RESTRICT"),
         nullable=False,
+    )
+    initial_owner_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=True,
     )
     primary_contact_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("contacts.id", ondelete="SET NULL"),
@@ -65,9 +73,17 @@ class Deal(UUIDTimestampMixin, Base):
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     pipeline: Mapped[Pipeline] = relationship(lazy="joined")
-    stage: Mapped[PipelineStage] = relationship(lazy="joined")
+    stage: Mapped[PipelineStage] = relationship(foreign_keys=[stage_id], lazy="joined")
+    initial_stage: Mapped[PipelineStage | None] = relationship(
+        foreign_keys=[initial_stage_id],
+        lazy="joined",
+    )
     company: Mapped[Company] = relationship(lazy="joined")
-    owner: Mapped[User] = relationship(lazy="joined")
+    owner: Mapped[User] = relationship(foreign_keys=[owner_id], lazy="joined")
+    initial_owner: Mapped[User | None] = relationship(
+        foreign_keys=[initial_owner_id],
+        lazy="joined",
+    )
     primary_contact: Mapped[Contact | None] = relationship(lazy="joined")
     stage_history: Mapped[list["DealStageHistory"]] = relationship(
         back_populates="deal",
