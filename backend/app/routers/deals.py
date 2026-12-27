@@ -23,6 +23,7 @@ from app.schemas import (
     DealCommentRead,
     DealCommentUpdate,
     DealCreate,
+    DealDetailRead,
     DealListRead,
     DealRead,
     DealReassignRequest,
@@ -32,6 +33,7 @@ from app.schemas import (
     PipelineRead,
 )
 from app.security import current_user, require_lead
+from app.services.deal_quotes import related_quotes
 from app.services.notifications import create_notification_if_new, notify_presentation_team
 
 router = APIRouter(tags=["deals"])
@@ -172,13 +174,16 @@ def create_deal(
     return deal
 
 
-@router.get("/api/deals/{deal_id}", response_model=DealRead)
+@router.get("/api/deals/{deal_id}", response_model=DealDetailRead)
 def read_deal(
     deal_id: UUID,
     db: Session = Depends(get_db),
-    _user: User = Depends(current_user),
-) -> Deal:
-    return active_deal(db, deal_id)
+    user: User = Depends(current_user),
+) -> DealDetailRead:
+    deal = active_deal(db, deal_id)
+    return DealDetailRead(
+        **DealRead.model_validate(deal).model_dump(), quotes=related_quotes(db, deal, user)
+    )
 
 
 @router.patch("/api/deals/{deal_id}", response_model=DealRead)

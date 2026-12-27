@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     aws_secret_access_key: str | None = None
     aws_endpoint_url_s3: str | None = None
     aws_region: str | None = None
+    quote_reminder_smtp_host: str | None = None
+    quote_reminder_smtp_port: int = 465
+    quote_reminder_smtp_from: str | None = None
+    quote_reminder_smtp_username: str | None = None
+    quote_reminder_smtp_password: SecretStr | None = None
+    quote_bank_account_key: SecretStr | None = None
 
     @field_validator("database_url", "database_url_unpooled", mode="before")
     @classmethod

@@ -1,5 +1,5 @@
 from collections import Counter
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
@@ -20,7 +20,6 @@ from app.models import (
     Task,
     User,
 )
-from app.permissions import can_manage_note
 from app.schemas import (
     CustomerFeedbackCreate,
     CustomerFeedbackRead,
@@ -327,13 +326,13 @@ def get_company_timeline(
                 id=f"feedback:{fb.id}",
                 source_id=fb.id,
                 kind="feedback",
-                title=f"Customer feedback · {fb.sentiment}{rating_text}",
-                summary=fb.summary[:140] + ("…" if len(fb.summary) > 140 else ""),
-                details=fb.summary,
-                outcome=f"{fb.sentiment.title()}{rating_text}",
-                occurred_at=datetime.combine(fb.recorded_at, time(12, 0), tzinfo=UTC),
-                actor_id=fb.author_id,
-                actor_name=fb.author.name,
+                title=f"Customer feedback · {fb.source}{rating_text}",
+                summary=fb.text[:140] + ("…" if len(fb.text) > 140 else ""),
+                details=fb.text,
+                outcome=fb.source,
+                occurred_at=ensure_utc(fb.received_at),
+                actor_id=fb.logged_by,
+                actor_name=fb.logger.name,
                 company_id=company.id,
                 company_name=company.name,
             )
@@ -454,7 +453,7 @@ def list_company_feedback(
         db.scalars(
             select(CustomerFeedback)
             .where(CustomerFeedback.company_id == company_id)
-            .order_by(CustomerFeedback.recorded_at.desc(), CustomerFeedback.created_at.desc())
+            .order_by(CustomerFeedback.received_at.desc(), CustomerFeedback.created_at.desc())
         )
     )
 
@@ -471,13 +470,24 @@ def create_company_feedback(
     user: User = Depends(current_user),
 ) -> CustomerFeedback:
     get_active_company_or_404(db, company_id)
+    if payload.contact_id is not None:
+        contact = db.scalar(
+            select(Contact).where(
+                Contact.id == payload.contact_id,
+                Contact.company_id == company_id,
+                Contact.archived_at.is_(None),
+            )
+        )
+        if contact is None:
+            raise HTTPException(status_code=422, detail="Contact must be active at this company")
     feedback = CustomerFeedback(
         company_id=company_id,
-        author_id=user.id,
-        sentiment=payload.sentiment,
+        contact_id=payload.contact_id,
+        logged_by=user.id,
         rating=payload.rating,
-        summary=payload.summary,
-        recorded_at=payload.recorded_at,
+        text=payload.text,
+        source=payload.source,
+        received_at=payload.received_at or datetime.now(UTC),
     )
     db.add(feedback)
     db.commit()
@@ -504,7 +514,7 @@ def delete_company_feedback(
     )
     if feedback is None:
         raise HTTPException(status_code=404, detail="Feedback not found")
-    if not can_manage_note(user, feedback):
+    if not (user.role == "lead" or feedback.logged_by == user.id):
         raise HTTPException(status_code=403, detail="You cannot delete this feedback")
     db.delete(feedback)
     db.commit()

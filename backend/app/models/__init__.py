@@ -12,6 +12,9 @@ from app.models.deal_stage_history import DealStageHistory
 from app.models.notification import Notification
 from app.models.pipeline import Pipeline
 from app.models.pipeline_stage import PipelineStage
+from app.models.quote_approval import QuoteApproval
+from app.models.quote_draft import QuoteDraft, QuoteSeriesCounter, QuoteVersion
+from app.models.quote_setting import QuoteSetting
 from app.models.task import Task
 from app.models.user import User
 
@@ -20,6 +23,7 @@ __all__ = [
     "User",
     "Company",
     "CompanyNote",
+    "CustomerFeedback",
     "Contact",
     "ContactCompanyHistory",
     "ContactNote",
@@ -31,5 +35,9 @@ __all__ = [
     "Notification",
     "Task",
     "Activity",
-    "CustomerFeedback",
+    "QuoteDraft",
+    "QuoteApproval",
+    "QuoteSeriesCounter",
+    "QuoteVersion",
+    "QuoteSetting",
 ]

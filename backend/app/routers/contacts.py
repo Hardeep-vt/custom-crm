@@ -178,7 +178,7 @@ def contact_history(
     )
 
 
-@router.post("/{contact_id}/move", response_model=ContactRead)
+@router.post("/{contact_id}/move", response_model=ContactRead)  # Move contact to another company
 def move_contact(
     contact_id: UUID,
     payload: ContactMoveRequest,

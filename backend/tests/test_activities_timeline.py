@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from test_deals import auth, client, deal_data  # noqa: F401
 
@@ -207,10 +207,10 @@ def test_unified_timelines_feedback_and_response_patterns(client, deal_data):  #
         f"/api/companies/{company.id}/feedback",
         headers=auth(owner),
         json={
-            "sentiment": "positive",
             "rating": 5,
-            "summary": "Team loves the onboarding clarity.",
-            "recorded_at": date.today().isoformat(),
+            "text": "Team loves the onboarding clarity.",
+            "source": "Customer call",
+            "received_at": datetime.now(UTC).isoformat(),
         },
     )
     assert fb.status_code == 201

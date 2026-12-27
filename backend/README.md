@@ -44,6 +44,41 @@ An LLM or API client running on a teammate's computer can call that computer's l
 
 `POST /api/auth/login` accepts `{ "email": "...", "password": "..." }` and returns a JWT. Send the JWT in `Authorization: Bearer <token>` for authenticated routes. Set a private `SECRET_KEY` in the backend environment when deploying.
 
+## Quotation bank accounts
+
+Set `QUOTE_BANK_ACCOUNT_KEY` in the backend secret environment before saving bank
+accounts. Generate a Fernet key with
+`uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`
+and store it privately. API instances that share a database must use the same
+key. Keep the key when restoring the database or already issued quotes will
+lose access to their selected account numbers.
+
+Leads manage the issuing company's accounts in **Quotes → Bank accounts**.
+When creating a quote, select a matching-currency account to include it.
+The full number is included only in the authorized quotation PDF when
+**Show on quotes → Bank details** is enabled in Print Settings.
+
+## Quote reminders
+
+The existing hourly GitHub Actions reminder workflow calls `POST /api/jobs/run-reminders`.
+Set its `CRM_API_URL` and `CRON_SECRET` secrets to the deployed API URL and the
+matching backend `CRON_SECRET`. For a local scheduler or a one-time check from
+`backend/`, run `uv run python -m app.jobs`. Leads can also run just the quote
+reminder checks from **Quotes → Automatic reminders**.
+
+Reminders notify the quote owner in the CRM. Use **Mark as sent to customer**
+to start response reminders, then **Mark response received** to stop them.
+Intervals use UTC calendar days, and the worker skips outdated milestones
+when a more recent one is due. The history tracks each scheduled milestone once.
+
+To also email owners, configure `QUOTE_REMINDER_SMTP_HOST` and
+`QUOTE_REMINDER_SMTP_FROM` on the backend, then enable email in the settings
+page. The SMTP connection uses TLS and defaults to port 465. Set
+`QUOTE_REMINDER_SMTP_PORT`, `QUOTE_REMINDER_SMTP_USERNAME`, and
+`QUOTE_REMINDER_SMTP_PASSWORD` if required by the provider. The history reports
+provider acceptance separately from CRM notifications. An interrupted or
+unconfirmed send stays in history and is not automatically sent again.
+
 ## Tests
 
 ```powershell

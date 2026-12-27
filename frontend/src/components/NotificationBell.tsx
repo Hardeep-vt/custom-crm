@@ -20,6 +20,8 @@ const KIND_LABELS: Record<string, { label: string; badgeClass: string }> = {
   email_followup_10d: { label: "10d follow-up", badgeClass: "bg-indigo-50 text-indigo-800" },
   presentation_alert: { label: "Presentation", badgeClass: "bg-violet-50 text-violet-800" },
   deal_comment: { label: "Deal comment", badgeClass: "bg-sky-50 text-sky-800" },
+  quote_expiry_reminder: { label: "Quote expiry", badgeClass: "bg-amber-50 text-amber-800" },
+  quote_response_reminder: { label: "Quote response", badgeClass: "bg-indigo-50 text-indigo-800" },
   reassignment: { label: "Reassigned", badgeClass: "bg-teal-50 text-teal-800" },
 };
 

@@ -13,7 +13,7 @@ import {
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
-import { fetchDeal, fetchDealStageHistory } from "../api/deals";
+import { dealDetailKey, fetchDeal, fetchDealStageHistory } from "../api/deals";
 import {
   createDealComment,
   deleteDealComment,
@@ -21,6 +21,7 @@ import {
   updateDealComment,
 } from "../api/lead";
 import { useAuth } from "../auth/AuthProvider";
+import { DealQuotesSection } from "../components/DealQuotesSection";
 import { ReassignModal } from "../components/ReassignModal";
 import { TaskSummary } from "../components/TaskSummary";
 import { VisualTimeline } from "../components/VisualTimeline";
@@ -38,9 +39,11 @@ export function DealDetailsPage() {
   const [reassignOpen, setReassignOpen] = useState(false);
   const [reassignNotice, setReassignNotice] = useState<string | null>(null);
   const deal = useQuery({
-    queryKey: ["deal", dealId],
+    queryKey: dealDetailKey(dealId),
     queryFn: ({ signal }) => fetchDeal(dealId, signal),
     enabled: Boolean(dealId),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
   const history = useQuery({
     queryKey: ["deal-stage-history", dealId],
@@ -149,6 +152,8 @@ export function DealDetailsPage() {
         <InfoCard label="Created" value={new Date(record.created_at).toLocaleString()} />
         <InfoCard label="Last updated" value={new Date(record.updated_at).toLocaleString()} />
       </section>
+
+      <DealQuotesSection deal={record} />
 
       <DealCommentsSection dealId={record.id} currentUserId={user?.id} isLead={user?.role === "lead"} />
 
