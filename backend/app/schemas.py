@@ -213,6 +213,53 @@ class CompanyNoteRead(BaseModel):
     updated_at: datetime
 
 
+class CustomerFeedbackCreate(BaseModel):
+    contact_id: UUID | None = None
+    rating: int | None = Field(default=None, ge=1, le=5)
+    text: str = Field(min_length=1, max_length=10000)
+    source: str = Field(min_length=1, max_length=120)
+    received_at: datetime | None = None
+
+    @field_validator("text", "source")
+    @classmethod
+    def feedback_text_not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Feedback text and source must not be blank")
+        return value
+
+
+class CustomerFeedbackContactRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    first_name: str
+    last_name: str
+
+
+class CustomerFeedbackLoggerRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    name: str
+
+
+class CustomerFeedbackRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    company_id: UUID
+    contact_id: UUID | None
+    contact: CustomerFeedbackContactRead | None
+    rating: int | None
+    text: str
+    source: str
+    received_at: datetime
+    logged_by: UUID
+    logger: CustomerFeedbackLoggerRead
+    created_at: datetime
+
+
 class ContactCompanyRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -413,6 +460,31 @@ class DealRead(BaseModel):
     amount: Decimal | None
     created_at: datetime
     updated_at: datetime
+
+
+class DealQuoteRead(BaseModel):
+    id: UUID
+    revision: int | None
+    number: str | None
+    title: str
+    status: Literal[
+        "draft",
+        "awaiting_approval",
+        "approval_rejected",
+        "issued",
+        "sent",
+        "responded",
+        "accepted",
+        "rejected",
+        "revoked",
+    ]
+    total: Decimal
+    currency: str
+    created_at: datetime
+
+
+class DealDetailRead(DealRead):
+    quotes: list[DealQuoteRead]
 
 
 class DealListRead(BaseModel):
@@ -649,36 +721,6 @@ class TimelineResponseRead(BaseModel):
     events: list[TimelineEventRead]
 
 
-class CustomerFeedbackCreate(BaseModel):
-    sentiment: Literal["positive", "neutral", "negative"] = "positive"
-    rating: int | None = Field(default=None, ge=1, le=5)
-    summary: str = Field(min_length=1, max_length=5000)
-    recorded_at: date
-
-    @field_validator("summary")
-    @classmethod
-    def feedback_summary_not_blank(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Feedback summary must not be blank")
-        return value
-
-
-class CustomerFeedbackRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: UUID
-    company_id: UUID
-    author_id: UUID
-    author: CompanyNoteAuthorRead
-    sentiment: Literal["positive", "neutral", "negative"]
-    rating: int | None
-    summary: str
-    recorded_at: date
-    created_at: datetime
-    updated_at: datetime
-
-
 class ResponsePatternRead(BaseModel):
     contact_id: UUID
     total_interactions: int
@@ -725,6 +767,8 @@ class ReminderJobRunRead(BaseModel):
     task_deadline_created: int
     task_overdue_created: int
     email_followup_created: int
+    quote_reminder_created: int = 0
+    quote_reminder_email_sent: int = 0
     total_created: int
 
 

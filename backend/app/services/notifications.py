@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Activity, Contact, Deal, Notification, PipelineStage, Task, User
+from app.services.quote_reminders import run_quote_reminders
 
 
 def ensure_utc(dt: datetime) -> datetime:
@@ -200,9 +201,15 @@ def run_scheduled_reminders(db: Session, *, now: datetime | None = None) -> dict
             email_followup_count += 1
 
     db.commit()
+    quote_created, quote_email_sent = run_quote_reminders(db, current)
     return {
         "task_deadline_created": task_deadline_count,
         "task_overdue_created": task_overdue_count,
         "email_followup_created": email_followup_count,
-        "total_created": task_deadline_count + task_overdue_count + email_followup_count,
+        "quote_reminder_created": quote_created,
+        "quote_reminder_email_sent": quote_email_sent,
+        "total_created": task_deadline_count
+        + task_overdue_count
+        + email_followup_count
+        + quote_created,
     }

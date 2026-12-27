@@ -12,7 +12,7 @@ class AuthoredRecord(Protocol):
     author_id: UUID
 
 
-def can_edit(user: User, record: OwnedRecord) -> bool:
+def can_edit(user: User, record: OwnedRecord) -> bool:#
     """Owners and leads may edit an owned CRM record."""
     return user.role == "lead" or record.owner_id == user.id
 

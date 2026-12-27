@@ -94,26 +94,6 @@ export interface TimelineResponse {
   events: TimelineEvent[];
 }
 
-export interface CustomerFeedback {
-  id: string;
-  company_id: string;
-  author_id: string;
-  author: { id: string; name: string };
-  sentiment: "positive" | "neutral" | "negative";
-  rating: number | null;
-  summary: string;
-  recorded_at: string;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface CustomerFeedbackDraft {
-  sentiment: "positive" | "neutral" | "negative";
-  rating: number | null;
-  summary: string;
-  recorded_at: string;
-}
-
 export interface ResponsePattern {
   contact_id: string;
   total_interactions: number;
@@ -201,40 +181,6 @@ export async function updateActivity(
 export async function deleteActivity(activityId: string): Promise<void> {
   const response = await apiFetch(`/api/activities/${activityId}`, { method: "DELETE" });
   if (!response.ok) await readResponse(response, "Could not delete activity");
-}
-
-export async function fetchCompanyFeedback(
-  companyId: string,
-  signal?: AbortSignal,
-): Promise<CustomerFeedback[]> {
-  return readResponse(
-    await apiFetch(`/api/companies/${companyId}/feedback`, { signal }),
-    "Could not load customer feedback",
-  );
-}
-
-export async function createCompanyFeedback(
-  companyId: string,
-  draft: CustomerFeedbackDraft,
-): Promise<CustomerFeedback> {
-  return readResponse(
-    await apiFetch(`/api/companies/${companyId}/feedback`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(draft),
-    }),
-    "Could not save customer feedback",
-  );
-}
-
-export async function deleteCompanyFeedback(
-  companyId: string,
-  feedbackId: string,
-): Promise<void> {
-  const response = await apiFetch(`/api/companies/${companyId}/feedback/${feedbackId}`, {
-    method: "DELETE",
-  });
-  if (!response.ok) await readResponse(response, "Could not delete feedback");
 }
 
 export async function fetchContactResponsePatterns(

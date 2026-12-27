@@ -74,7 +74,7 @@ def normalize_company_values(values: dict) -> dict:
     return values
 
 
-@router.post("", response_model=CompanyRead, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=CompanyRead, status_code=status.HTTP_201_CREATED)  # Create and assign company
 def create_company(
     payload: CompanyCreate,
     db: Session = Depends(get_db),
@@ -84,8 +84,8 @@ def create_company(
     owner_id = payload.owner_id or user.id
     if owner_id != user.id and user.role != "lead":
         raise HTTPException(status_code=403, detail="Only a lead may assign another owner")
-    owner = get_active_owner(db, owner_id)
-    values = payload.model_dump(exclude={"owner_id"})
+    owner = get_active_owner(db, owner_id)  # Verify the owner is active
+    values = payload.model_dump(exclude={"owner_id"})  # Convert input to a dict
     company = Company(
         **normalize_company_values(values),
         owner_id=owner.id,
@@ -96,7 +96,7 @@ def create_company(
     return company
 
 
-@router.get("", response_model=CompanyListRead)
+@router.get("", response_model=CompanyListRead)  # List companies
 def list_companies(
     q: str | None = Query(default=None, max_length=200),
     owner_id: UUID | None = None,
@@ -142,7 +142,7 @@ def read_company(
     return get_active_company(db, company_id)
 
 
-@router.patch("/{company_id}", response_model=CompanyRead)
+@router.patch("/{company_id}", response_model=CompanyRead)  # Update company
 def update_company(
     company_id: UUID,
     payload: CompanyUpdate,
@@ -156,7 +156,7 @@ def update_company(
 
     values = payload.model_dump(exclude_unset=True)
     if not values:
-        raise HTTPException(status_code=422, detail="Provide at least one field to update")
+        raise HTTPException(status_code=422, detail="Provide at least one field to update")  # Require update fields
     if "owner_id" in values:
         owner_id = values.pop("owner_id")
         if owner_id is None:
@@ -228,7 +228,7 @@ def create_company_note(
     return note
 
 
-@router.patch("/{company_id}/notes/{note_id}", response_model=CompanyNoteRead)
+@router.patch("/{company_id}/notes/{note_id}", response_model=CompanyNoteRead)  # Update company note
 def update_company_note(
     company_id: UUID,
     note_id: UUID,

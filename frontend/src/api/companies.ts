@@ -55,6 +55,28 @@ export interface CompanyNote {
   updated_at: string;
 }
 
+export interface CustomerFeedback {
+  id: string;
+  company_id: string;
+  contact_id: string | null;
+  contact: { id: string; first_name: string; last_name: string } | null;
+  rating: number | null;
+  text: string;
+  source: string;
+  received_at: string;
+  logged_by: string;
+  logger: { id: string; name: string };
+  created_at: string;
+}
+
+export interface CustomerFeedbackDraft {
+  contact_id: string | null;
+  rating: number | null;
+  text: string;
+  source: string;
+  received_at: string | null;
+}
+
 export interface CompanyFilters {
   q?: string;
   owner_id?: string;
@@ -161,4 +183,21 @@ export async function deleteCompanyNote(companyId: string, noteId: string): Prom
   if (!response.ok) {
     await readResponse(response, "Could not delete context note");
   }
+}
+
+export async function fetchCustomerFeedback(companyId: string): Promise<CustomerFeedback[]> {
+  return readResponse(
+    await apiFetch(`/api/companies/${companyId}/feedback`),
+    "Could not load customer feedback",
+  );
+}
+
+export async function createCustomerFeedback(
+  companyId: string,
+  draft: CustomerFeedbackDraft,
+): Promise<CustomerFeedback> {
+  return readResponse(
+    await apiFetch(`/api/companies/${companyId}/feedback`, jsonRequest("POST", draft)),
+    "Could not save customer feedback",
+  );
 }

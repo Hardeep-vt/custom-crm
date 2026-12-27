@@ -289,14 +289,27 @@ export function DealsPage() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {deals.data.items.map((deal) => (
-                  <tr key={deal.id} className="transition hover:bg-emerald-50/30">
-                    <td className="px-5 py-4"><Link to={`/deals/${deal.id}`} className="font-semibold text-slate-800 hover:text-emerald-800 hover:underline">{deal.name}</Link><p className="mt-1 text-[11px] text-slate-500">{deal.company.name}{deal.primary_contact ? ` · ${deal.primary_contact.first_name} ${deal.primary_contact.last_name}` : ""}</p></td>
+                  <tr
+                    key={deal.id}
+                    onClick={() => navigate(`/deals/${deal.id}`)}
+                    className="cursor-pointer transition hover:bg-emerald-50/30 focus-within:bg-emerald-50/30"
+                  >
+                    <td className="px-5 py-4">
+                      <Link
+                        to={`/deals/${deal.id}`}
+                        onClick={(event) => event.stopPropagation()}
+                        className="font-semibold text-slate-800 hover:text-emerald-800 hover:underline"
+                      >
+                        {deal.name}
+                      </Link>
+                      <p className="mt-1 text-[11px] text-slate-500">{deal.company.name}{deal.primary_contact ? ` · ${deal.primary_contact.first_name} ${deal.primary_contact.last_name}` : ""}</p>
+                    </td>
                     <td className="px-4 py-4"><p className="text-sm font-medium text-slate-700">{deal.pipeline.name}</p><span className="mt-1 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-800">{deal.stage.name}</span></td>
                     <td className="px-4 py-4 text-sm text-slate-600">{deal.owner.name}</td>
                     <td className="px-4 py-4 text-sm text-slate-600">{deal.expected_close_date ? new Date(`${deal.expected_close_date}T00:00:00`).toLocaleDateString() : "—"}</td>
                     <td className="px-4 py-4"><span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-semibold capitalize ${deal.priority === "high" ? "bg-rose-50 text-rose-700" : deal.priority === "low" ? "bg-slate-100 text-slate-600" : "bg-amber-50 text-amber-800"}`}>{deal.priority}</span></td>
                     <td className="px-4 py-4 text-right text-sm font-semibold text-slate-700">{deal.amount == null ? "—" : usd.format(Number(deal.amount))}</td>
-                    <td className="px-5 py-4"><div className="flex justify-end gap-2">{(user?.role === "lead" || user?.id === deal.owner_id) && <button type="button" onClick={() => startEditing(deal)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">Edit</button>}<button type="button" aria-label={`Archive ${deal.name}`} disabled={archiveMutation.isPending || (user?.role !== "lead" && user?.id !== deal.owner_id)} onClick={() => { if (window.confirm(`Archive "${deal.name}"?`)) archiveMutation.mutate(deal.id); }} className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-35"><Trash2 size={14} /></button></div></td>
+                    <td className="cursor-default px-5 py-4" onClick={(event) => event.stopPropagation()}><div className="flex justify-end gap-2">{(user?.role === "lead" || user?.id === deal.owner_id) && <button type="button" onClick={() => startEditing(deal)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">Edit</button>}<button type="button" aria-label={`Archive ${deal.name}`} disabled={archiveMutation.isPending || (user?.role !== "lead" && user?.id !== deal.owner_id)} onClick={() => { if (window.confirm(`Archive "${deal.name}"?`)) archiveMutation.mutate(deal.id); }} className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700 disabled:cursor-not-allowed disabled:opacity-35"><Trash2 size={14} /></button></div></td>
                   </tr>
                 ))}
               </tbody>

@@ -34,6 +34,30 @@ export interface Deal {
   updated_at: string;
 }
 
+export interface DealQuote {
+  id: string;
+  revision: number | null;
+  number: string | null;
+  title: string;
+  status:
+    | "draft"
+    | "awaiting_approval"
+    | "approval_rejected"
+    | "issued"
+    | "sent"
+    | "responded"
+    | "accepted"
+    | "rejected"
+    | "revoked";
+  total: string;
+  currency: string;
+  created_at: string;
+}
+
+export interface DealDetail extends Deal {
+  quotes: DealQuote[];
+}
+
 export interface DealDraft {
   name: string;
   pipeline_id: string;
@@ -108,7 +132,9 @@ export async function fetchDeals(
   );
 }
 
-export async function fetchDeal(dealId: string, signal?: AbortSignal): Promise<Deal> {
+export const dealDetailKey = (dealId: string) => ["deal", dealId] as const;
+
+export async function fetchDeal(dealId: string, signal?: AbortSignal): Promise<DealDetail> {
   return readResponse(
     await apiFetch(`/api/deals/${dealId}`, { signal }),
     "Could not load deal",

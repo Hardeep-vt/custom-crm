@@ -6,7 +6,6 @@ import {
   ExternalLink,
   FileText,
   LoaderCircle,
-  MessageSquareHeart,
   Pencil,
   Plus,
   Trash2,
@@ -16,20 +15,17 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 
 import {
-  createCompanyFeedback,
-  deleteCompanyFeedback,
-  fetchCompanyFeedback,
-  type CustomerFeedbackDraft,
-} from "../api/activities";
-import {
   archiveCompany,
   createCompanyNote,
+  createCustomerFeedback,
   deleteCompanyNote,
   fetchCompany,
   fetchCompanyNotes,
+  fetchCustomerFeedback,
   updateCompanyNote,
   type Company,
   type CompanyNote,
+  type CustomerFeedbackDraft,
 } from "../api/companies";
 import { fetchContacts, fetchFormerCompanyContacts } from "../api/contacts";
 import { fetchDeals } from "../api/deals";
@@ -251,7 +247,6 @@ export function CompanyDetailPage() {
       {tab === "overview" && (
         <div className="space-y-5">
           <Overview company={company} />
-          <CompanyFeedbackSection companyId={company.id} currentUserId={user?.id} isLead={user?.role === "lead"} />
         </div>
       )}
       {tab === "deals" && <CompanyDeals companyId={company.id} />}
@@ -499,238 +494,103 @@ function CompanyDeals({ companyId }: { companyId: string }) {
   );
 }
 
-function CompanyFeedbackSection({
-  companyId,
-  currentUserId,
-  isLead,
-}: {
-  companyId: string;
-  currentUserId?: string;
-  isLead: boolean;
-}) {
+function Overview({ company }: { company: Company }) {
   const queryClient = useQueryClient();
-  const [sentiment, setSentiment] = useState<CustomerFeedbackDraft["sentiment"]>("positive");
-  const [rating, setRating] = useState("5");
-  const [recordedAt, setRecordedAt] = useState(() => new Date().toISOString().slice(0, 10));
-  const [summary, setSummary] = useState("");
-
+  const [feedbackText, setFeedbackText] = useState("");
+  const [feedbackSource, setFeedbackSource] = useState("");
+  const [feedbackRating, setFeedbackRating] = useState("");
+  const [feedbackContact, setFeedbackContact] = useState("");
+  const [feedbackDate, setFeedbackDate] = useState("");
+  const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const feedbackQuery = useQuery({
-    queryKey: ["company-feedback", companyId],
-    queryFn: ({ signal }) => fetchCompanyFeedback(companyId, signal),
+    queryKey: ["company-feedback", company.id],
+    queryFn: () => fetchCustomerFeedback(company.id),
   });
-
-  const addMutation = useMutation({
-    mutationFn: () =>
-      createCompanyFeedback(companyId, {
-        sentiment,
-        rating: rating ? Number(rating) : null,
-        summary,
-        recorded_at: recordedAt,
-      }),
+  const contactsQuery = useQuery({
+    queryKey: ["contacts", { company_id: company.id }],
+    queryFn: () => fetchContacts({ company_id: company.id, limit: 100 }),
+  });
+  const addFeedback = useMutation({
+    mutationFn: (draft: CustomerFeedbackDraft) => createCustomerFeedback(company.id, draft),
     onSuccess: async () => {
-      setSummary("");
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["company-feedback", companyId] }),
-        queryClient.invalidateQueries({ queryKey: ["timeline", "company", companyId] }),
-      ]);
+      setFeedbackText("");
+      setFeedbackSource("");
+      setFeedbackRating("");
+      setFeedbackContact("");
+      setFeedbackDate("");
+      setFeedbackError(null);
+      await queryClient.invalidateQueries({ queryKey: ["company-feedback", company.id] });
     },
+    onError: (error: Error) => setFeedbackError(error.message),
   });
-
-  const deleteMutation = useMutation({
-    mutationFn: (feedbackId: string) => deleteCompanyFeedback(companyId, feedbackId),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["company-feedback", companyId] }),
-        queryClient.invalidateQueries({ queryKey: ["timeline", "company", companyId] }),
-      ]);
-    },
-  });
-
   return (
-    <section className="grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          addMutation.mutate();
-        }}
-        className="h-fit rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6"
-      >
-        <div className="flex items-center gap-2">
-          <MessageSquareHeart size={16} className="text-emerald-700" />
-          <h2 className="text-sm font-semibold text-slate-800">Record customer feedback</h2>
-        </div>
-        <p className="mt-1.5 text-xs leading-5 text-slate-500">
-          Capture product feedback and satisfaction alongside the account&apos;s customer-since date.
-        </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <label className="text-xs font-semibold text-slate-700">
-            Sentiment
-            <select
-              value={sentiment}
-              onChange={(e) => setSentiment(e.target.value as CustomerFeedbackDraft["sentiment"])}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs"
-            >
-              <option value="positive">Positive</option>
-              <option value="neutral">Neutral</option>
-              <option value="negative">Negative</option>
-            </select>
-          </label>
-          <label className="text-xs font-semibold text-slate-700">
-            Rating (1–5)
-            <select
-              value={rating}
-              onChange={(e) => setRating(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs"
-            >
-              <option value="5">5 / 5</option>
-              <option value="4">4 / 5</option>
-              <option value="3">3 / 5</option>
-              <option value="2">2 / 5</option>
-              <option value="1">1 / 5</option>
-              <option value="">No score</option>
-            </select>
-          </label>
-          <label className="text-xs font-semibold text-slate-700">
-            Date
-            <input
-              type="date"
-              required
-              value={recordedAt}
-              onChange={(e) => setRecordedAt(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs"
-            />
-          </label>
-        </div>
-        <textarea
-          required
-          rows={3}
-          maxLength={5000}
-          value={summary}
-          onChange={(e) => setSummary(e.target.value)}
-          placeholder="What feedback did the customer share about onboarding, pricing, or product usage?"
-          className="mt-3 w-full rounded-xl border border-slate-200 p-3 text-sm text-slate-700 outline-none focus:border-emerald-600"
-        />
-        <div className="mt-3 flex items-center justify-between">
-          {addMutation.isError ? (
-            <span role="alert" className="text-xs text-rose-700">
-              {addMutation.error.message}
-            </span>
-          ) : (
-            <span />
-          )}
-          <button
-            type="submit"
-            disabled={!summary.trim() || addMutation.isPending}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#18342d] px-3.5 text-xs font-semibold text-white disabled:opacity-50"
-          >
-            <Plus size={14} /> Save feedback
-          </button>
-        </div>
-      </form>
-
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6">
-        <h2 className="text-sm font-semibold text-slate-800">Customer feedback history</h2>
-        <p className="mt-1 text-xs text-slate-500">
-          Manually logged customer sentiment and product feedback.
-        </p>
-        {feedbackQuery.isPending ? (
-          <p className="mt-4 text-xs text-slate-500">Loading feedback…</p>
-        ) : feedbackQuery.isError ? (
-          <p role="alert" className="mt-4 text-xs text-rose-700">
-            {feedbackQuery.error.message}
-          </p>
-        ) : feedbackQuery.data.length ? (
-          <div className="mt-4 divide-y divide-slate-100">
-            {feedbackQuery.data.map((item) => {
-              const badge =
-                item.sentiment === "positive"
-                  ? "bg-emerald-50 text-emerald-800"
-                  : item.sentiment === "negative"
-                    ? "bg-rose-50 text-rose-700"
-                    : "bg-slate-100 text-slate-700";
-              const canDelete = isLead || item.author_id === currentUserId;
-              return (
-                <article key={item.id} className="py-3 first:pt-1 last:pb-1">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold capitalize ${badge}`}
-                      >
-                        {item.sentiment}
-                      </span>
-                      {item.rating != null && (
-                        <span className="text-xs font-semibold text-amber-600">
-                          {item.rating}/5 ★
-                        </span>
-                      )}
-                      <span className="text-xs text-slate-400">
-                        {new Date(`${item.recorded_at}T00:00:00`).toLocaleDateString()} ·{" "}
-                        {item.author.name}
-                      </span>
-                    </div>
-                    {canDelete && (
-                      <button
-                        type="button"
-                        aria-label="Delete feedback"
-                        disabled={deleteMutation.isPending}
-                        onClick={() => {
-                          if (window.confirm("Delete this feedback entry?")) {
-                            deleteMutation.mutate(item.id);
-                          }
-                        }}
-                        className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    )}
-                  </div>
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
-                    {item.summary}
-                  </p>
-                </article>
-              );
-            })}
+    <div className="space-y-5">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-7">
+        <h2 className="text-sm font-semibold text-slate-800">Company overview</h2>
+        <dl className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+          <Info label="Owner" value={company.owner.name} />
+          <Info label="Industry" value={company.industry} />
+          <Info label="City" value={company.city} />
+          <Info label="Employee count" value={company.employee_count?.toLocaleString()} />
+          <Info label="Expected team size" value={company.expected_team_size?.toLocaleString()} />
+          <Info
+            label="Annual revenue (USD)"
+            value={company.annual_revenue == null ? null : usd.format(Number(company.annual_revenue))}
+          />
+          <Info label="Timezone" value={company.timezone} />
+          <Info
+            label="Customer since"
+            value={company.customer_since ? new Date(`${company.customer_since}T00:00:00`).toLocaleDateString() : null}
+          />
+          <Info
+            label="Customer tenure"
+            value={company.customer_since ? `Customer for ${wholeMonthsSince(company.customer_since)} months` : null}
+          />
+          <Info label="Website" value={company.website} href={company.website} />
+          <Info label="LinkedIn" value={company.linkedin_url} href={company.linkedin_url} />
+        </dl>
+      </section>
+      <section className="grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            addFeedback.mutate({
+              contact_id: feedbackContact || null,
+              rating: feedbackRating ? Number(feedbackRating) : null,
+              text: feedbackText,
+              source: feedbackSource,
+              received_at: feedbackDate ? new Date(`${feedbackDate}T12:00:00`).toISOString() : null,
+            });
+          }}
+          className="h-fit rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6"
+        >
+          <h2 className="text-sm font-semibold text-slate-800">Add customer feedback</h2>
+          <p className="mt-1 text-xs text-slate-500">Log feedback shared directly by the customer.</p>
+          <label className="mt-4 block text-xs font-semibold text-slate-600">Feedback<textarea required maxLength={10000} rows={5} value={feedbackText} onChange={(event) => setFeedbackText(event.target.value)} placeholder="What did the customer say?" className="mt-1.5 w-full rounded-xl border border-slate-200 p-3 text-sm font-normal outline-none focus:border-emerald-600" /></label>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="text-xs font-semibold text-slate-600">Source<input required maxLength={120} value={feedbackSource} onChange={(event) => setFeedbackSource(event.target.value)} placeholder="Call, email, meeting…" className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal outline-none focus:border-emerald-600" /></label>
+            <label className="text-xs font-semibold text-slate-600">Rating (optional)<select value={feedbackRating} onChange={(event) => setFeedbackRating(event.target.value)} className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-emerald-600"><option value="">No rating</option>{[1, 2, 3, 4, 5].map((rating) => <option key={rating} value={rating}>{rating} / 5</option>)}</select></label>
+            <label className="text-xs font-semibold text-slate-600">Contact (optional)<select value={feedbackContact} onChange={(event) => setFeedbackContact(event.target.value)} className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal outline-none focus:border-emerald-600"><option value="">No contact selected</option>{contactsQuery.data?.items.map((contact) => <option key={contact.id} value={contact.id}>{contact.first_name} {contact.last_name}</option>)}</select></label>
+            <label className="text-xs font-semibold text-slate-600">Received on<input type="date" value={feedbackDate} onChange={(event) => setFeedbackDate(event.target.value)} className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 px-3 text-sm font-normal outline-none focus:border-emerald-600" /></label>
           </div>
-        ) : (
-          <p className="mt-4 rounded-xl bg-slate-50 px-4 py-5 text-xs text-slate-500">
-            No customer feedback recorded yet.
-          </p>
-        )}
-      </div>
-    </section>
+          <div className="mt-4 flex justify-end"><button type="submit" disabled={!feedbackText.trim() || !feedbackSource.trim() || addFeedback.isPending} className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#18342d] px-3.5 text-xs font-semibold text-white disabled:opacity-50">{addFeedback.isPending ? <LoaderCircle size={14} className="animate-spin" /> : <Plus size={14} />} Add feedback</button></div>
+          {feedbackError && <p role="alert" className="mt-3 text-xs text-rose-700">{feedbackError}</p>}
+        </form>
+        <div className="space-y-3">
+          <div><h2 className="text-sm font-semibold text-slate-800">Customer feedback</h2><p className="mt-1 text-xs text-slate-500">Manually logged feedback, newest first.</p></div>
+          {feedbackQuery.isPending ? <p className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-500">Loading feedback…</p> : feedbackQuery.isError ? <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-sm text-rose-700">{feedbackQuery.error.message}</p> : feedbackQuery.data.length ? feedbackQuery.data.map((feedback) => <article key={feedback.id} className="rounded-2xl border border-slate-200/80 bg-white p-5"><div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold text-slate-700">{feedback.contact ? `${feedback.contact.first_name} ${feedback.contact.last_name}` : "Company feedback"}</p><p className="mt-1 text-[10px] text-slate-400">{new Date(feedback.received_at).toLocaleDateString()} · {feedback.source} · Logged by {feedback.logger.name}</p></div>{feedback.rating != null && <span className="rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{feedback.rating} / 5</span>}</div><p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-slate-600">{feedback.text}</p></article>) : <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center"><p className="text-sm font-semibold text-slate-700">No feedback yet</p><p className="mt-1 text-xs text-slate-500">Add feedback from a customer conversation.</p></div>}
+        </div>
+      </section>
+    </div>
   );
 }
 
-function Overview({ company }: { company: Company }) {
-  return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-7">
-      <h2 className="text-sm font-semibold text-slate-800">Company overview</h2>
-      <dl className="mt-5 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-        <Info label="Owner" value={company.owner.name} />
-        <Info label="Industry" value={company.industry} />
-        <Info label="City" value={company.city} />
-        <Info label="Employee count" value={company.employee_count?.toLocaleString()} />
-        <Info label="Expected team size" value={company.expected_team_size?.toLocaleString()} />
-        <Info
-          label="Annual revenue (USD)"
-          value={
-            company.annual_revenue == null ? null : usd.format(Number(company.annual_revenue))
-          }
-        />
-        <Info label="Timezone" value={company.timezone} />
-        <Info
-          label="Customer since"
-          value={
-            company.customer_since
-              ? new Date(`${company.customer_since}T00:00:00`).toLocaleDateString()
-              : null
-          }
-        />
-        <Info label="Website" value={company.website} href={company.website} />
-        <Info label="LinkedIn" value={company.linkedin_url} href={company.linkedin_url} />
-      </dl>
-    </section>
-  );
+function wholeMonthsSince(startDate: string): number {
+  const start = new Date(`${startDate}T00:00:00`);
+  const now = new Date();
+  let months = (now.getFullYear() - start.getFullYear()) * 12 + now.getMonth() - start.getMonth();
+  if (now.getDate() < start.getDate()) months -= 1;
+  return Math.max(0, months);
 }
 
 function CompanyContacts({ companyId }: { companyId: string }) {
